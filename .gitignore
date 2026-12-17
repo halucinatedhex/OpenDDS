@@ -8,3 +8,4 @@ bench/runs/
 *.o
 *.lst
 *.map
+avr-firmware/build/
