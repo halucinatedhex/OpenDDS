@@ -1,0 +1,105 @@
+import numpy as np
+import pytest
+
+from rigol import Rigol, ScopeReadError
+
+
+class FakeInst:
+    def __init__(self, answers=None, raw=b"", scale="1", offset="0"):
+        self.answers = list(answers or [])
+        self.raw = raw
+        self.scale, self.offset = scale, offset
+        self.writes, self.queries = [], []
+        self.closed = False
+
+    def query(self, cmd):
+        self.queries.append(cmd)
+        if cmd.endswith(":SCAL?"):
+            return self.scale
+        if cmd.endswith(":OFFS?"):
+            return self.offset
+        a = self.answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    def write(self, cmd):
+        self.writes.append(cmd)
+
+    def read_raw(self):
+        return self.raw
+
+    def close(self):
+        self.closed = True
+
+
+def scope(inst, **kw):
+    return Rigol(inst=inst, pace_s=0, **kw)
+
+
+def test_rejects_overflow_then_accepts_agreeing_pair():
+    inst = FakeInst(["9.9E37", "1.000e3", "1.000e3"])
+    assert scope(inst).measure("FREQ", 1) == 1000.0
+    assert inst.queries[0] == ":MEAS:FREQ? CHAN1"
+
+
+def test_stars_raise_after_retries():
+    inst = FakeInst(["****"] * 10)
+    with pytest.raises(ScopeReadError):
+        scope(inst, retries=3).measure("VPP", 2)
+    assert len(inst.queries) == 3
+
+
+def test_disagreeing_pair_is_retried():
+    inst = FakeInst(["1.0", "1.5", "1.0", "1.0"])
+    assert scope(inst).measure("VPP", 1) == 1.0
+    assert len(inst.queries) == 4
+
+
+def test_unknown_item_rejected():
+    with pytest.raises(ValueError):
+        scope(FakeInst()).measure("RISE", 1)
+
+
+def test_two_timeouts_reopen_the_session():
+    first = FakeInst([TimeoutError(), TimeoutError()])
+    second = FakeInst(["5.0"])
+    opened = []
+
+    def opener():
+        opened.append(1)
+        return second
+
+    s = Rigol(inst=first, pace_s=0, opener=opener)
+    assert s.query(":MEAS:VPP? CHAN1") == "5.0"
+    assert first.closed and opened == [1]
+
+
+def test_query_gives_up_after_retries():
+    inst = FakeInst([TimeoutError()] * 10)
+    s = Rigol(inst=inst, pace_s=0, retries=3, opener=lambda: inst)
+    with pytest.raises(ScopeReadError):
+        s.query("*IDN?")
+
+
+def test_capture_converts_raw_to_volts():
+    data = bytes([125, 100, 150])
+    inst = FakeInst(raw=b"#8" + b"%08d" % len(data) + data)
+    v = scope(inst).capture(1)
+    np.testing.assert_allclose(v, [0.0, 1.0, -1.0])
+    assert ":WAV:POIN:MODE NOR" in inst.writes
+    assert ":WAV:DATA? CHAN1" in inst.writes
+
+
+def test_capture_applies_scale_and_offset():
+    inst = FakeInst(raw=b"#800000001" + bytes([125]), scale="0.5", offset="1.0")
+    # offset 1 V at 0.5 V/div shifts the screen centre by 2 div = 50 counts
+    np.testing.assert_allclose(scope(inst).capture(2), [-1.0])
+
+
+def test_fit_spans_about_6_divisions_and_2_to_5_periods():
+    inst = FakeInst()
+    vdiv, tdiv = scope(inst).fit(1, expected_vpp=5.0, freq_hz=1000)
+    assert 2.4 <= 5.0 / vdiv <= 6.0
+    assert 2 <= 12 * tdiv * 1000 <= 5
+    assert ":CHAN1:SCAL %g" % vdiv in inst.writes
