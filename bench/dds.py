@@ -94,3 +94,11 @@ class DDS:
 
     def pothome(self):
         self._cmd("POTHOME")
+
+    def abort_test(self):
+        """Start a frame and abandon it mid-way (tests the AVR's timeout recovery)."""
+        self._cmd("LINKABORT")
+
+    def info(self) -> int:
+        """The CYD's count of failed link attempts since it booted."""
+        return int(self._cmd("INFO").split()[-1])

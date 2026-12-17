@@ -97,6 +97,18 @@ static void test_pot_commands() {
 	TEST_ASSERT_EQUAL(0, pots->pos(Pots::OFFSET));
 }
 
+static void test_linkabort() {
+	bool ack = true;
+	int aborts = 0;
+	Cli with_hook(fake, *pots, [] { return 7u; }, [&] { aborts++; return ack; });
+	TEST_ASSERT_EQUAL_STRING("OK", with_hook.handle("LINKABORT").c_str());
+	ack = false;
+	TEST_ASSERT_EQUAL_STRING("ERR NO_ACK", with_hook.handle("LINKABORT").c_str());
+	TEST_ASSERT_EQUAL(2, aborts);
+	TEST_ASSERT_EQUAL(0, link_calls);
+	TEST_ASSERT_EQUAL_STRING("ERR BAD_COMMAND", cli->handle("LINKABORT").c_str());   // no hook
+}
+
 static void test_info() {
 	TEST_ASSERT_EQUAL_STRING("OK CYD-DDS 0.1 7", cli->handle("INFO").c_str());
 }
@@ -110,6 +122,7 @@ int main() {
 	RUN_TEST(test_link_errors);
 	RUN_TEST(test_ping);
 	RUN_TEST(test_pot_commands);
+	RUN_TEST(test_linkabort);
 	RUN_TEST(test_info);
 	return UNITY_END();
 }

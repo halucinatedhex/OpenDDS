@@ -4,8 +4,8 @@
 
 using namespace proto;
 
-Cli::Cli(LinkFn link, Pots &pots, std::function<unsigned()> link_errors)
-	: link_(std::move(link)), pots_(pots), link_errors_(std::move(link_errors)) {}
+Cli::Cli(LinkFn link, Pots &pots, std::function<unsigned()> link_errors, std::function<bool()> abort_test)
+	: link_(std::move(link)), pots_(pots), link_errors_(std::move(link_errors)), abort_test_(std::move(abort_test)) {}
 
 static const char *link_err_text(LinkErr e) {
 	switch (e) {
@@ -70,6 +70,7 @@ std::string Cli::handle(const std::string &raw) {
 		bool o = pots_.home(Pots::OFFSET);
 		return (a && o) ? "OK" : "ERR POT_FAILED";
 	}
+	if (line == "LINKABORT" && abort_test_) return abort_test_() ? "OK" : "ERR NO_ACK";
 	if (line == "INFO") {
 		char buf[40];
 		snprintf(buf, sizeof buf, "OK CYD-DDS 0.1 %u", link_errors_());

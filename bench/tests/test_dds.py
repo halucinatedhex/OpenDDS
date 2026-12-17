@@ -74,3 +74,10 @@ def test_pot_and_pothome():
     dds.pot("A", 40)
     dds.pothome()
     assert fake.written == [b"POT A 40\n", b"POTHOME\n"]
+
+
+def test_abort_test_and_info():
+    dds, fake = make(["OK", "OK CYD-DDS 0.1 42"])
+    dds.abort_test()
+    assert dds.info() == 42
+    assert fake.written == [b"LINKABORT\n", b"INFO\n"]

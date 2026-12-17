@@ -7,7 +7,7 @@
 
 static TFT_eSPI tft;
 static Pots pots(link_transact);
-static Cli text_cli(link_transact, pots, link_error_count);
+static Cli text_cli(link_transact, pots, link_error_count, link_abort_test);
 static std::string line;
 static bool overflow;
 static uint32_t last_activity;

@@ -70,6 +70,19 @@ static LinkErr attempt(const uint8_t *frame, size_t n, Reply *r) {
 	return parse_reply(buf, total, r) == REPLY_OK ? LINK_OK : LINK_BAD_REPLY;
 }
 
+bool link_abort_test() {
+	digitalWrite(PIN_SCK, HIGH);
+	bool ack = wait_miso(HIGH, ACK_TIMEOUT_US);
+	digitalWrite(PIN_SCK, LOW);
+	if (!ack || !wait_miso(LOW, ACK_TIMEOUT_US)) return false;
+	xfer(SYNC);
+	xfer(CMD_SET_INC);
+	xfer(4);                 // promises 4 payload bytes + crc that never come
+	digitalWrite(PIN_MOSI, LOW);
+	delay(5);
+	return true;
+}
+
 LinkErr link_transact(uint8_t cmd, const uint8_t *payload, size_t n, Reply *r) {
 	uint8_t frame[MAX_FRAME];
 	size_t len = build_request(cmd, payload, n, frame);

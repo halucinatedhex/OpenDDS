@@ -9,3 +9,6 @@ void link_init();
 // its steps may already have happened). 1 ms ack timeout, 100 ms reply timeout.
 proto::LinkErr link_transact(uint8_t cmd, const uint8_t *payload, size_t n, proto::Reply *r);
 unsigned link_error_count();   // failed attempts since boot
+// Test only: attention, then 3 bytes of a 9-byte frame, then silence for 5 ms (the AVR's 2 ms edge
+// timeout must drop the frame and resume). False if the AVR never acknowledged.
+bool link_abort_test();
