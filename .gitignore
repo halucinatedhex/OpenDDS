@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pio/
+.DS_Store
+bench/runs/
+*.elf
+*.o
+*.lst
+*.map
