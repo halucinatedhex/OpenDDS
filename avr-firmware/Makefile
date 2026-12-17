@@ -19,7 +19,7 @@ OBJS    := $(SRCS:src/%.c=$(BUILD)/%.o)
 CFLAGS  := -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os -std=gnu99 -Wall -Wextra -Wno-unused-parameter \
            -funsigned-char -ffunction-sections -fdata-sections -Isrc
 
-.PHONY: all size test clean readfuses
+.PHONY: all size test clean readfuses flash fuses
 
 all: $(BUILD)/main.hex $(BUILD)/main.lst
 
@@ -46,6 +46,21 @@ $(BUILD)/test_proto: src/proto.c src/proto.h test/test_proto.c | $(BUILD)
 
 readfuses:
 	$(AVRDUDE) -U lfuse:r:-:h -U hfuse:r:-:h -U lock:r:-:h
+
+# Writing erases the chip, and this chip's stock firmware is read-locked (no backup possible).
+# lfuse 0x3F: external crystal, BOD enabled at 4.0 V. hfuse 0xC9: JTAG off, SPI on, CKOPT on (16 MHz crystal).
+define confirm_erase
+	@if [ "$(CONFIRM)" != "erase-stock" ]; then \
+		echo "This erases the locked stock firmware permanently. Re-run with CONFIRM=erase-stock."; exit 1; fi
+endef
+
+flash: $(BUILD)/main.hex
+	$(confirm_erase)
+	$(AVRDUDE) -U flash:w:$<:i
+
+fuses:
+	$(confirm_erase)
+	$(AVRDUDE) -U lfuse:w:0x3F:m -U hfuse:w:0xC9:m
 
 $(BUILD):
 	mkdir -p $(BUILD)
