@@ -10,3 +10,7 @@ bench/runs/
 *.map
 avr-firmware/build/
 cyd-firmware/src/generated/
+
+# private: vendor firmware dumps (may hold Wi-Fi credentials) and phone photos
+hw/backup/
+hw/photos/
