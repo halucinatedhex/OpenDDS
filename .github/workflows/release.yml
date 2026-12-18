@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc
-      - run: pip install platformio pytest pyyaml
+      - run: pip install platformio pytest pyyaml "esptool<5"
       - name: versions agree with the tag
         run: python scripts/check_versions.py --tag "${GITHUB_REF_NAME}"
       - name: tests
