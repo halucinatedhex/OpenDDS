@@ -82,6 +82,8 @@ bool Parser::match(const Entry &e, const std::vector<std::string> &mn) const {
 }
 
 void Parser::push_error(int code) {
+	pushed_++;
+	last_ = code;
 	if (errors_.size() >= QUEUE_MAX) errors_.back() = -350;
 	else errors_.push_back(code);
 }

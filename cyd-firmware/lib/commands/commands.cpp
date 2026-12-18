@@ -146,7 +146,15 @@ void register_commands(scpi::Parser &p, Instrument &inst, LinkFn link, Pots &pot
 			if (word_is(pa.text, w.name)) { set_err(c, I->set_wave(w.w)); return; }
 		c.err = -224;
 	});
-	p.add("[SOURce:]DATA:USER", command_only([I](Ctx &c) {
+	p.add("[SOURce:]DATA:USER", [I](Ctx &c) {
+		if (c.query) {
+			const uint8_t *u = I->user_table();
+			for (int i = 0; i < 256; i++) {
+				if (i) c.out += ',';
+				c.out += std::to_string(u[i]);
+			}
+			return;
+		}
 		uint8_t t[256];
 		if (c.params.size() == 1 && c.params[0].kind == Param::BLOCK) {
 			const std::string &b = c.params[0].text;
@@ -164,6 +172,26 @@ void register_commands(scpi::Parser &p, Instrument &inst, LinkFn link, Pots &pot
 			}
 		}
 		set_err(c, I->set_user(t));
+	});
+
+	// --- preset catalogue (for the web page) ---
+	p.add("MEMory:STATe:VALid", query_only([I](Ctx &c) {
+		int n;
+		if (!int_param(c, &n)) return;
+		if (n < 0 || n >= limits::PRESETS) { c.err = -224; return; }
+		State s;
+		c.out = I->peek(n, s) ? "1" : "0";
+	}));
+	p.add("MEMory:STATe:SUMMary", query_only([I](Ctx &c) {
+		int n;
+		if (!int_param(c, &n)) return;
+		if (n < 0 || n >= limits::PRESETS) { c.err = -224; return; }
+		State s;
+		if (!I->peek(n, s)) { c.out = "\"\""; return; }
+		const char *w = "SIN";
+		for (auto &x : WAVES)
+			if (x.w == s.wave) w = x.shortf;
+		c.out = fmt(s.freq) + "," + w + "," + fmt(s.vpp) + "," + fmt(s.offset);
 	}));
 
 	// --- levels ---
@@ -253,6 +281,14 @@ void register_commands(scpi::Parser &p, Instrument &inst, LinkFn link, Pots &pot
 		if (c.params[0].text.empty() || c.params[0].text.size() > 32 || c.params[1].text.size() > 63) { c.err = -222; return; }
 		if (net.set_wifi) set_err(c, net.set_wifi(c.params[0].text, c.params[1].text));
 	}));
+	p.add("SYSTem:COMMunicate:LAN:WPASsword", [net](Ctx &c) {
+		if (!net.set_page_pass || !net.has_page_pass) { c.err = -113; return; }
+		if (c.query) { c.out = net.has_page_pass() ? "1" : "0"; return; }   // never the password itself
+		if (!one_param(c)) return;
+		if (c.params[0].kind != Param::STR) { c.err = -104; return; }
+		if (c.params[0].text.size() > 63) { c.err = -222; return; }
+		set_err(c, net.set_page_pass(c.params[0].text));
+	});
 	p.add("SYSTem:COMMunicate:LAN:IP", query_only([net](Ctx &c) { c.out = net.ip ? net.ip() : ""; }));
 	p.add("SYSTem:COMMunicate:LAN:HOSTname", query_only([net](Ctx &c) { c.out = net.host ? net.host() : ""; }));
 	p.add("SYSTem:COMMunicate:LAN:STATus", query_only([net](Ctx &c) { c.out = net.status ? net.status() : ""; }));
@@ -287,6 +323,10 @@ void register_commands(scpi::Parser &p, Instrument &inst, LinkFn link, Pots &pot
 		char b[64];
 		snprintf(b, sizeof b, "%u,%u,%lu,%u,%u", s[0], s[1], (unsigned long)inc, errs, s[8]);
 		c.out = b;
+	}));
+	p.add("DIAGnostic:WEB", query_only([sys](Ctx &c) {
+		if (!sys.web_info) { c.err = -113; return; }
+		c.out = sys.web_info();
 	}));
 	p.add("DIAGnostic:INFO", query_only([sys](Ctx &c) { c.out = std::to_string(sys.link_errors ? sys.link_errors() : 0); }));
 	p.add("DIAGnostic:POT", command_only([PT](Ctx &c) {

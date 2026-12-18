@@ -137,6 +137,17 @@ static void test_error_query_through_parser_and_blank_lines() {
 	TEST_ASSERT_EQUAL(0, p->error_count());
 }
 
+static void test_error_counter_and_last_error() {
+	unsigned before = p->errors_pushed();
+	p->execute("BOGUS");
+	p->execute("FREQ");
+	TEST_ASSERT_EQUAL(before + 2, p->errors_pushed());
+	TEST_ASSERT_EQUAL(-109, p->last_error());
+	for (int i = 0; i < 12; i++) p->execute("BOGUS");
+	TEST_ASSERT_EQUAL(before + 14, p->errors_pushed());
+	TEST_ASSERT_EQUAL(-113, p->last_error());
+}
+
 int main() {
 	UNITY_BEGIN();
 	RUN_TEST(test_header_forms);
@@ -148,5 +159,6 @@ int main() {
 	RUN_TEST(test_first_error_skips_rest_of_line);
 	RUN_TEST(test_queue_overflow);
 	RUN_TEST(test_error_query_through_parser_and_blank_lines);
+	RUN_TEST(test_error_counter_and_last_error);
 	return UNITY_END();
 }

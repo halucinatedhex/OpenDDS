@@ -33,6 +33,8 @@ public:
 	void push_error(int code);
 	std::string pop_error();
 	size_t error_count() const { return errors_.size(); }
+	unsigned errors_pushed() const { return pushed_; }   // monotonic: lets a caller see whether its line failed
+	int last_error() const { return last_; }               // the most recently pushed code
 	void clear_errors() { errors_.clear(); }
 
 private:
@@ -41,6 +43,8 @@ private:
 	bool match(const Entry &e, const std::vector<std::string> &mn) const;
 	std::vector<Entry> entries_;
 	std::deque<int> errors_;
+	unsigned pushed_ = 0;
+	int last_ = 0;
 };
 
 double unit_scale(const std::string &suffix, bool *ok);

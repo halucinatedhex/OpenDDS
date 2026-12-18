@@ -33,7 +33,7 @@ static Pots *pots;
 static MemStore *store;
 static Instrument *inst;
 static scpi::Parser *p;
-static std::string wifi_ssid, wifi_pass;
+static std::string wifi_ssid, wifi_pass, page_pass;
 static bool abort_ack;
 static std::string theme = "BENCH";
 static int bright = 80;
@@ -51,6 +51,9 @@ void setUp() {
 	net.host = [] { return std::string("cyd-dds"); };
 	net.status = [] { return std::string("CONNECTED"); };
 	net.set_wifi = [](const std::string &s, const std::string &pw) { wifi_ssid = s; wifi_pass = pw; return 0; };
+	net.set_page_pass = [](const std::string &pw) { page_pass = pw; return 0; };
+	net.has_page_pass = [] { return !page_pass.empty(); };
+	page_pass.clear();
 	SysInfo sys;
 	sys.serial = "A1B2C3D4E5F6";
 	sys.link_errors = [] { return 5u; };
@@ -213,6 +216,29 @@ static void test_display() {
 	TEST_ASSERT_EQUAL_STRING("-224,\"Illegal parameter value\"", err().c_str());
 }
 
+static void test_web_support() {
+	std::string csv = "DATA:USER ";
+	for (int i = 0; i < 256; i++) { csv += std::to_string(255 - i); if (i < 255) csv += ","; }
+	run(csv.c_str());
+	std::string back = run("DATA:USER?");
+	TEST_ASSERT_EQUAL_STRING(csv.substr(10).c_str(), back.c_str());
+	TEST_ASSERT_EQUAL_STRING("0", run("MEM:STAT:VAL? 3").c_str());
+	run("FREQ 1234;VOLT 2;*SAV 3");
+	TEST_ASSERT_EQUAL_STRING("1", run("MEMORY:STATE:VALID? 3").c_str());
+	TEST_ASSERT_EQUAL_STRING("1234,SIN,2,0", run("MEM:STAT:SUMM? 3").c_str());
+	TEST_ASSERT_EQUAL_STRING("\"\"", run("MEM:STAT:SUMM? 4").c_str());
+	run("MEM:STAT:VAL? 12");
+	TEST_ASSERT_EQUAL_STRING("-224,\"Illegal parameter value\"", err().c_str());
+	TEST_ASSERT_EQUAL_STRING("0", run("SYST:COMM:LAN:WPAS?").c_str());
+	run("SYST:COMM:LAN:WPAS \"s3cret\"");
+	TEST_ASSERT_EQUAL_STRING("s3cret", page_pass.c_str());
+	TEST_ASSERT_EQUAL_STRING("1", run("SYST:COMM:LAN:WPAS?").c_str());
+	run("SYST:COMM:LAN:WPAS \"\"");
+	TEST_ASSERT_EQUAL_STRING("0", run("SYST:COMM:LAN:WPAS?").c_str());
+	run("DIAG:WEB?");
+	TEST_ASSERT_EQUAL_STRING("-113,\"Undefined header\"", err().c_str());
+}
+
 int main() {
 	UNITY_BEGIN();
 	RUN_TEST(test_identity_and_commons);
@@ -224,5 +250,6 @@ int main() {
 	RUN_TEST(test_lan);
 	RUN_TEST(test_diag);
 	RUN_TEST(test_display);
+	RUN_TEST(test_web_support);
 	return UNITY_END();
 }

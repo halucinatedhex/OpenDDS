@@ -10,6 +10,8 @@
 struct NetInfo {
 	std::function<std::string()> ip, host, status;
 	std::function<int(const std::string &ssid, const std::string &pass)> set_wifi;   // 0 or SCPI error
+	std::function<int(const std::string &pass)> set_page_pass;   // web page password; "" clears; 0 or SCPI error
+	std::function<bool()> has_page_pass;
 };
 
 struct SysInfo {
@@ -20,6 +22,7 @@ struct SysInfo {
 	std::function<int(const std::string &)> theme_set;   // 0 or -224
 	std::function<int()> bright_get;         // backlight percent
 	std::function<int(int)> bright_set;      // 0 or -222
+	std::function<std::string()> web_info;   // DIAG:WEB? "<assets>,<gz bytes>"
 };
 
 void register_commands(scpi::Parser &p, Instrument &inst, LinkFn link, Pots &pots, const NetInfo &net,
