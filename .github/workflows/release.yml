@@ -1,0 +1,66 @@
+# Tag vX.Y.Z (or vX.Y.Z-rcN, a pre-release): build everything, check the versions agree, create the release
+# from docs/releases/<version>.md, attach the files, then the manifest LAST (the CYD reads it to find them).
+name: release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc
+      - run: pip install platformio pytest pyyaml
+      - name: versions agree with the tag
+        run: python scripts/check_versions.py --tag "${GITHUB_REF_NAME}"
+      - name: tests
+        run: |
+          make -C avr-firmware test
+          (cd cyd-firmware && pio test -e native)
+          python -m pytest -q cyd-firmware/web/test scripts
+      - name: build the AVR firmware
+        run: |
+          make -C avr-firmware all boot boot-size image AVRBIN=/usr/bin
+          cp avr-firmware/build/main.bin dist-avr-firmware.bin
+          cp avr-firmware/build/main.hex dist-avr-firmware.hex
+          cp avr-firmware/build/boot.hex dist-avr-bootloader.hex
+      - name: build the CYD firmware
+        working-directory: cyd-firmware
+        run: |
+          pio run -e cyd
+          B=.pio/build/cyd
+          cp $B/firmware.bin ../dist-cyd-update.bin
+          python -m esptool --chip esp32 merge_bin -o ../dist-cyd-full.bin \
+            0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin \
+            0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
+            0x10000 $B/firmware.bin
+      - name: collect
+        run: |
+          mkdir dist
+          for f in dist-*; do mv "$f" "dist/${f#dist-}"; done
+          ls -l dist
+      - name: create the release and attach the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          PRE=""; case "$V" in *-rc*) PRE="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" $PRE --title "CYD-DDS $V" --notes-file "docs/releases/$V.md" \
+            dist/cyd-update.bin dist/cyd-full.bin dist/avr-firmware.bin dist/avr-firmware.hex dist/avr-bootloader.hex
+      - name: attach the manifest last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          AVR=$(python -c "import sys; sys.path.insert(0,'scripts'); import check_versions as c; print(c.versions()['avr'])")
+          python scripts/release_manifest.py --version "$V" --avr-version "$AVR" \
+            --notes "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}" --out dist/cyd-dds-release.json \
+            dist/cyd-update.bin:cyd dist/avr-firmware.bin:avr dist/cyd-full.bin:cyd-full
+          gh release upload "$GITHUB_REF_NAME" dist/cyd-dds-release.json

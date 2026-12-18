@@ -1,0 +1,46 @@
+# Every push: the AVR host tests and build, the CYD's native tests and build, the bench, web and script tests.
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  avr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc
+      - name: host tests (link protocol, bootloader)
+        run: make -C avr-firmware test
+      - name: build (application and bootloader)
+        run: make -C avr-firmware all image boot boot-size AVRBIN=/usr/bin
+
+  cyd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('cyd-firmware/platformio.ini') }}
+      - run: pip install platformio
+      - name: native tests
+        working-directory: cyd-firmware
+        run: pio test -e native
+      - name: build
+        working-directory: cyd-firmware
+        run: pio run -e cyd
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pytest pyserial pyvisa numpy pyyaml
+      - name: bench, web and script tests
+        run: python -m pytest -q bench cyd-firmware/web/test scripts
