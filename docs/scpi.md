@@ -104,6 +104,8 @@ your own can use it too.
   - The error also stays in the shared `SYST:ERR?` queue.
 - **Pushed messages:** the CYD sends `{"t":"state",...}` on connect and after any change, from any source, at
   most every 0.1 s. It sends `{"t":"info",...}` on connect and every 5 s.
+- **Origin check:** a browser connection must come from a page this CYD served. Its Origin must be
+  `cyd-dds.local` or the CYD's IP address. Clients that send no Origin header, such as scripts, aren't checked.
 - **Password:** with a page password set, `GET /api/token` (Basic auth, user `cyd`) returns a token. Connect
   with `ws://cyd-dds.local:81/?t=<token>`.
 

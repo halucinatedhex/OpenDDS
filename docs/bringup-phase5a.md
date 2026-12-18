@@ -32,6 +32,20 @@ kept off the CYD's hotspot.
    `SYST:COMM:LAN:WPAS ""`.
 7. With the AVR powered down, the page should show the "waveform chip isn't answering" banner within 5 s.
 
+## Security hardening (from the self-review)
+
+Browsers don't apply their same-origin rule to WebSockets, form posts or plain TCP. Without these fixes, any web
+site open on a computer on the bench network could have driven the generator.
+
+- **The WebSocket and `/save`** accept a browser only when its Origin is this CYD. `/save` changes the Wi-Fi.
+- **TCP port 5025** drops a client whose first line is an HTTP request (`POST / HTTP/1.1`), before the body can
+  run as SCPI.
+- **Pushed text is always valid UTF-8.** An odd byte in an SSID would otherwise make browsers drop the page's
+  connection over and over.
+
+To confirm the TCP behaviour, run `curl -m 2 -d 'OUTP ON' http://cyd-dds.local:5025/`. It should get no reply,
+and `OUTP?` should still read 0.
+
 ## Decisions taken during the build
 
 - **The JS tests run in JavaScriptCore**, because there is no Node on this machine.
