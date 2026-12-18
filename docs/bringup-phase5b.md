@@ -37,5 +37,6 @@ which the CYD's update and rollback checks don't need.
 | AVR build | `main.bin` 4296 bytes; bootloader 1810 of 2048 bytes. |
 | Bootloader install (owner-approved) | One 16 KB image written and verified; fuses now lfuse 0x3F, hfuse 0xC8, lock 0xFF. After reconnecting the CYD: `DIAG:PING?` 1,0,2, output on/off works, no errors, 200 pings without a failure. |
 | AVR update over USB (`bench/avr_update.py`, owner-approved) | `0,"No error"`, "The waveform chip is updated.", AVR 0.2 afterwards, the instrument works. |
-| Heap after it | Largest block 45 KB (53 KB after a restart): short of what HTTPS needs. Fixed: the CYD now restarts 2 s after a successful AVR update. |
+| Heap after it | Largest block 45 KB (53 KB after a restart): short of what HTTPS needs. Fixed: the CYD now restarts 2 s after a successful AVR update; rerun: restarted, AVR 0.2, largest block 53 KB. |
+| Cut-off AVR update (ENTER_BOOT, then BOOT_ERASE through `DIAG:LINK?`) | BOOT_INFO went from valid (length 4296, CRC 0xE501) to invalid; the bootloader stayed; the CYD's automatic BOOT_RUN was refused and it showed AVR 0.0, also after its own restart. `bench/avr_update.py` then finished the job: AVR 0.2, output works, no errors. |
 
