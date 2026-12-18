@@ -17,6 +17,7 @@ lv_display_t *disp;
 uint16_t draw_buf[320 * DRAW_ROWS];
 TouchCal cal = touchcal_default();
 struct { bool active; int x, y; uint32_t until; bool release_pending; } inj;
+bool touch_on = true;
 
 void flush_cb(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
 	uint32_t w = (uint32_t)(a->x2 - a->x1 + 1), h = (uint32_t)(a->y2 - a->y1 + 1);
@@ -68,7 +69,7 @@ void read_cb(lv_indev_t *, lv_indev_data_t *data) {
 		return;
 	}
 	int rx, ry;
-	if (touch_sample(&rx, &ry)) {
+	if (touch_on && touch_sample(&rx, &ry)) {
 		int sx, sy;
 		touchcal_apply(cal, rx, ry, &sx, &sy);
 		data->point.x = sx;
@@ -114,6 +115,8 @@ void display_inject(int x, int y, uint32_t ms) {
 }
 
 void display_set_cal(const TouchCal &c) { cal = c; }
+
+void display_touch_enable(bool on) { touch_on = on; }
 
 bool display_raw_touch(int *rx, int *ry) {
 	long sx = 0, sy = 0;

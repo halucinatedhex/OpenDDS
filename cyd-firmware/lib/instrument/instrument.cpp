@@ -292,3 +292,9 @@ int Instrument::recall(int slot) {
 	changed();
 	return 0;
 }
+
+bool Instrument::peek(int slot, State &s) const {
+	if (slot < 0 || slot >= limits::PRESETS || !store_) return false;
+	uint8_t t[256];
+	return store_->load(slot, s, t);
+}

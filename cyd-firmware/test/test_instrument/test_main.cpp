@@ -283,6 +283,19 @@ static void test_presets_and_reset() {
 	TEST_ASSERT_EQUAL(-224, inst->recall(-1));
 }
 
+static void test_peek_reads_a_preset_without_touching_the_link() {
+	inst->begin();
+	inst->set_freq(777);
+	inst->save(2);
+	frames.clear();
+	State s;
+	TEST_ASSERT_TRUE(inst->peek(2, s));
+	TEST_ASSERT_DOUBLE_WITHIN(1e-9, 777, s.freq);
+	TEST_ASSERT_EQUAL(0, frames.size());
+	TEST_ASSERT_FALSE(inst->peek(5, s));
+	TEST_ASSERT_FALSE(inst->peek(10, s));
+}
+
 int main() {
 	UNITY_BEGIN();
 	RUN_TEST(test_nominal_model);
@@ -296,5 +309,6 @@ int main() {
 	RUN_TEST(test_output_sync_hs);
 	RUN_TEST(test_sweep);
 	RUN_TEST(test_presets_and_reset);
+	RUN_TEST(test_peek_reads_a_preset_without_touching_the_link);
 	return UNITY_END();
 }

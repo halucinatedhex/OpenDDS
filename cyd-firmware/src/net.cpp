@@ -141,6 +141,8 @@ void net_poll() {
 	if (up && ap_on_ && millis() - sta_connected_at_ > AP_LINGER_MS) stop_ap();
 }
 
+void net_start_setup() { start_ap(); }
+
 std::string net_ip() {
 	if (WiFi.status() == WL_CONNECTED) return WiFi.localIP().toString().c_str();
 	if (ap_on_) return WiFi.softAPIP().toString().c_str();

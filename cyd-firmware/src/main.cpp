@@ -14,6 +14,7 @@
 #include "store_nvs.h"
 #include "tcp.h"
 #include "themes.h"
+#include "ui/ui.h"
 #include "ui_settings.h"
 #include "version.h"
 
@@ -22,34 +23,12 @@ static NvsStore store;
 static Instrument inst(link_transact, pots, &store);
 static scpi::Parser parser;
 static LineAssembler serial_lines;
-static lv_obj_t *status_label;
+static uint32_t last_ping;
 
-// Placeholder until the screens land (phase 4 task 3).
-static void placeholder_refresh() {
-	if (!status_label) return;
-	const State &s = inst.state();
-	lv_label_set_text_fmt(status_label, "CYD-DDS " CYD_VERSION "\n%.6g Hz  %s\n%s", s.freq, s.output ? "ON" : "off",
-	                      net_status().c_str());
-}
-
-static void placeholder_screen() {
-	const Palette &t = THEMES[settings_theme()];
-	lv_obj_t *scr = lv_screen_active();
-	lv_obj_set_style_bg_color(scr, lv_color_hex(t.bg), 0);
-	lv_obj_t *card = lv_obj_create(scr);
-	lv_obj_set_size(card, 300, 120);
-	lv_obj_center(card);
-	lv_obj_set_style_bg_color(card, lv_color_hex(t.card), 0);
-	lv_obj_set_style_border_color(card, lv_color_hex(t.line), 0);
-	lv_obj_set_style_radius(card, 14, 0);
-	status_label = lv_label_create(card);
-	lv_obj_set_style_text_color(status_label, lv_color_hex(t.text), 0);
-	lv_obj_t *acc = lv_label_create(scr);
-	lv_label_set_text(acc, "DDS");
-	lv_obj_set_style_text_color(acc, lv_color_hex(t.accent), 0);
-	lv_obj_set_style_text_font(acc, &lv_font_montserrat_40, 0);
-	lv_obj_align(acc, LV_ALIGN_TOP_MID, 0, 4);
-	placeholder_refresh();
+static void ping() {
+	proto::Reply r;
+	bool ok = link_transact(proto::CMD_PING, nullptr, 0, &r) == proto::LINK_OK && r.status == proto::ST_OK && r.len == 3;
+	ui_set_avr(ok, ok ? std::to_string(r.payload[1]) + "." + std::to_string(r.payload[2]) : std::string());
 }
 
 static bool is_screen_query(const std::string &l) {
@@ -73,7 +52,11 @@ static void register_device_commands() {
 	parser.add("DIAGnostic:TOUCHCAL", [](Ctx &c) {
 		if (c.query) { TouchCal t; c.out = settings_cal(&t) ? "1" : "0"; return; }
 		if (c.params.size() != 1 || c.params[0].kind != Param::WORD) { c.err = -109; return; }
-		if (c.params[0].text == "DEFAULT") { settings_set_cal(touchcal_default()); display_set_cal(touchcal_default()); }
+		if (c.params[0].text == "DEFAULT") {
+			settings_set_cal(touchcal_default());
+			display_set_cal(touchcal_default());
+			ui_calibration_cancel();
+		}
 		else if (c.params[0].text == "CLEAR") settings_clear_cal();
 		else c.err = -224;
 	});
@@ -109,6 +92,7 @@ void setup() {
 		int i = theme_index(name);
 		if (i < 0) return -224;
 		settings_set_theme(i);
+		ui_set_theme(i);
 		return 0;
 	};
 	sys.bright_get = [] { return settings_brightness(); };
@@ -120,8 +104,10 @@ void setup() {
 	};
 	register_commands(parser, inst, link_transact, pots, net, sys);
 	register_device_commands();
-	placeholder_screen();
-	inst.on_change = placeholder_refresh;
+	ui_begin(inst);
+	inst.on_change = ui_refresh;
+	ping();
+	last_ping = millis();
 	tcp_begin([](const std::string &line) { return parser.execute(line); }, [] { parser.push_error(-102); });
 }
 
@@ -142,5 +128,10 @@ void loop() {
 	tcp_poll();
 	net_poll();
 	inst.tick(millis());
+	if (millis() - last_ping > 5000) {
+		if (!inst.state().sweep) ping();   // keeps the AVR badge honest; skipped while sweeping
+		last_ping = millis();
+	}
+	ui_tick(millis());
 	display_poll();
 }

@@ -64,6 +64,7 @@ public:
 	int reset();
 	int save(int slot);
 	int recall(int slot);
+	bool peek(int slot, State &s) const;   // read a preset without applying it (no link traffic)
 	void tick(uint32_t now_ms);
 	const State &state() const { return st_; }
 	const uint8_t *user_table() const { return table_; }

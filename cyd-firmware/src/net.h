@@ -9,4 +9,5 @@ std::string net_ip();
 std::string net_host();
 std::string net_status();              // CONNECTED <ssid> | CONNECTING <ssid> | AP <ssid> | OFF
 std::string net_mac_hex();             // 12 hex digits, for *IDN?
+void net_start_setup();               // bring up the setup hotspot now (Settings button)
 int net_set_wifi(const std::string &ssid, const std::string &pass);   // stores and reconnects; 0 or SCPI error
