@@ -13,6 +13,13 @@ bool touchcal_solve(const int raw[3][2], const int screen[3][2], TouchCal *out) 
 		if (k == 0) { out->a = (float)a; out->b = (float)b; out->c = (float)c; }
 		else { out->d = (float)a; out->e = (float)b; out->f = (float)c; }
 	}
+	// Plausibility: this panel maps ~3500 raw units onto 320 px and ~3560 onto 240 px (about 0.09 and 0.07 px per
+	// unit), with the two axes roughly perpendicular. A sloppy tap gives a fit far from that, and storing it could
+	// make the screen untouchable, including the Calibrate button.
+	double sx = hypot(out->a, out->b), sy = hypot(out->d, out->e);
+	if (sx < 0.03 || sx > 0.3 || sy < 0.03 || sy > 0.3) return false;
+	double cosang = fabs(out->a * out->d + out->b * out->e) / (sx * sy);
+	if (cosang > 0.3) return false;
 	return true;
 }
 

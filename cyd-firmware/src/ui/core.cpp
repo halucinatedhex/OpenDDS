@@ -252,8 +252,10 @@ void ui_begin(Instrument &i) {
 	P = &THEMES[settings_theme()];
 	TouchCal c;
 	bool calibrated = settings_cal(&c);
+	int rx, ry;
+	bool held = display_raw_touch(&rx, &ry);   // screen held during start-up: recover from a bad calibration
 	build_all(HOME);
-	if (!calibrated) calib_start();
+	if (!calibrated || held) calib_start();
 }
 
 void ui_refresh() {

@@ -12,7 +12,8 @@ ESP32 touchscreen board (CYD) as its front panel. You can control it three ways:
 
 On its first start, the screen asks for **touch calibration**. Touch the centre of each of the three targets with
 a stylus or a fingernail. If the points don't make sense (for example, two taps in the same place), it asks again.
-You can calibrate again at any time from Settings → Touch.
+You can calibrate again at any time from Settings → Touch. If touches land in the wrong place so badly that you
+can't reach Settings, **hold a finger on the screen while you power the CYD on**. That starts calibration.
 
 ![Calibration](img/touch-calibration.png)
 

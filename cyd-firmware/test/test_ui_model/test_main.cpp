@@ -137,6 +137,17 @@ static void test_touchcal_degenerate() {
 	TEST_ASSERT_INT_WITHIN(2, 239, sy);
 }
 
+static void test_touchcal_rejects_implausible_fits() {
+	// nearly collinear taps: not degenerate enough to fail the determinant, but the fit is nonsense
+	int scr[3][2] = {{32, 24}, {288, 120}, {160, 216}};
+	int sloppy[3][2] = {{600, 600}, {3800, 3700}, {2200, 2160}};
+	TouchCal c;
+	TEST_ASSERT_FALSE(touchcal_solve(sloppy, scr, &c));
+	// three taps bunched in one corner of the panel
+	int bunched[3][2] = {{600, 600}, {900, 700}, {700, 900}};
+	TEST_ASSERT_FALSE(touchcal_solve(bunched, scr, &c));
+}
+
 int main() {
 	UNITY_BEGIN();
 	RUN_TEST(test_themes);
@@ -146,5 +157,6 @@ int main() {
 	RUN_TEST(test_keyentry_negative);
 	RUN_TEST(test_touchcal_solve);
 	RUN_TEST(test_touchcal_degenerate);
+	RUN_TEST(test_touchcal_rejects_implausible_fits);
 	return UNITY_END();
 }
