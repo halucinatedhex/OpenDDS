@@ -16,6 +16,7 @@ String ssid_, pass_, ap_ssid_;
 bool ap_on_ = false;
 uint32_t sta_start_ = 0, sta_connected_at_ = 0;
 bool mdns_on_ = false;
+std::function<bool()> guard_;   // web page password check for /save
 
 String html_escape(const String &s) {
 	String o;
@@ -44,7 +45,7 @@ const char PAGE_HEAD[] =
 	"font-weight:600}.muted{color:#8b96a3;font-size:13px}</style></head><body><div class=card>"
 	"<h1>CYD<b>DDS</b> setup</h1>";
 
-void handle_root() {
+void handle_setup() {
 	String h = PAGE_HEAD;
 	h += "<div class=muted>Status: " + html_escape(net_status().c_str()) + " &middot; " + html_escape(net_ip().c_str()) + "</div>";
 	h += "<form method=post action=/save><div class=lbl>Network</div><input name=ssid list=nets autocomplete=off "
@@ -120,10 +121,11 @@ void net_begin() {
 	ap_ssid_ = "CYD-DDS-" + String(net_mac_hex().substr(8).c_str());
 	if (ssid_.isEmpty()) start_ap();
 	else start_sta();
-	web.on("/", HTTP_GET, handle_root);
-	web.on("/save", HTTP_POST, handle_save);
-	web.onNotFound([] { web.sendHeader("Location", "/"); web.send(302, "text/plain", ""); });
-	web.begin();
+	web.on("/save", HTTP_POST, [] {
+		if (guard_ && !guard_()) return;
+		handle_save();
+	});
+	web.begin();   // webui adds the page routes
 	mdns_on_ = MDNS.begin(HOST);
 	if (mdns_on_) {
 		MDNS.addService("http", "tcp", 80);
@@ -142,6 +144,11 @@ void net_poll() {
 }
 
 void net_start_setup() { start_ap(); }
+
+WebServer &net_web() { return web; }
+void net_setup_page() { handle_setup(); }
+bool net_has_network() { return !ssid_.isEmpty(); }
+void net_set_guard(std::function<bool()> g) { guard_ = g; }
 
 std::string net_ip() {
 	if (WiFi.status() == WL_CONNECTED) return WiFi.localIP().toString().c_str();

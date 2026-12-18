@@ -1,2 +1,2 @@
 #pragma once
-#define CYD_VERSION "0.4.0-dev"
+#define CYD_VERSION "0.5.0-dev"

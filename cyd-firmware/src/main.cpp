@@ -17,6 +17,7 @@
 #include "ui/ui.h"
 #include "ui_settings.h"
 #include "version.h"
+#include "webui.h"
 
 static Pots pots(link_transact);
 static NvsStore store;
@@ -24,11 +25,17 @@ static Instrument inst(link_transact, pots, &store);
 static scpi::Parser parser;
 static LineAssembler serial_lines;
 static uint32_t last_ping;
+static std::string avr_version;   // "" while the AVR isn't answering
 
 static void ping() {
 	proto::Reply r;
 	bool ok = link_transact(proto::CMD_PING, nullptr, 0, &r) == proto::LINK_OK && r.status == proto::ST_OK && r.len == 3;
-	ui_set_avr(ok, ok ? std::to_string(r.payload[1]) + "." + std::to_string(r.payload[2]) : std::string());
+	std::string v = ok ? std::to_string(r.payload[1]) + "." + std::to_string(r.payload[2]) : std::string();
+	ui_set_avr(ok, v);
+	if (v != avr_version) {
+		avr_version = v;
+		webui_info_changed();
+	}
 }
 
 static bool is_screen_query(const std::string &l) {
@@ -83,6 +90,8 @@ void setup() {
 	net.host = net_host;
 	net.status = net_status;
 	net.set_wifi = net_set_wifi;
+	net.set_page_pass = webui_set_password;
+	net.has_page_pass = webui_has_password;
 	SysInfo sys;
 	sys.serial = net_mac_hex();
 	sys.link_errors = link_error_count;
@@ -93,8 +102,10 @@ void setup() {
 		if (i < 0) return -224;
 		settings_set_theme(i);
 		ui_set_theme(i);
+		webui_info_changed();
 		return 0;
 	};
+	sys.web_info = webui_diag;
 	sys.bright_get = [] { return settings_brightness(); };
 	sys.bright_set = [](int b) {
 		if (b < 10 || b > 100) return -222;
@@ -105,7 +116,14 @@ void setup() {
 	register_commands(parser, inst, link_transact, pots, net, sys);
 	register_device_commands();
 	ui_begin(inst);
-	inst.on_change = ui_refresh;
+	WebInfoFn wfn;
+	wfn.avr = [] { return avr_version; };
+	wfn.theme = [] { return std::string(THEMES[settings_theme()].name); };
+	webui_begin(parser, inst, wfn);
+	inst.on_change = [] {
+		ui_refresh();
+		webui_state_changed();
+	};
 	ping();
 	last_ping = millis();
 	tcp_begin([](const std::string &line) { return parser.execute(line); }, [] { parser.push_error(-102); });
@@ -127,6 +145,7 @@ void loop() {
 	}
 	tcp_poll();
 	net_poll();
+	webui_poll();
 	inst.tick(millis());
 	if (millis() - last_ping > 5000) {
 		if (!inst.state().sweep) ping();   // keeps the AVR badge honest; skipped while sweeping
