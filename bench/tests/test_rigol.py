@@ -102,4 +102,14 @@ def test_fit_spans_about_6_divisions_and_2_to_5_periods():
     vdiv, tdiv = scope(inst).fit(1, expected_vpp=5.0, freq_hz=1000)
     assert 2.4 <= 5.0 / vdiv <= 6.0
     assert 2 <= 12 * tdiv * 1000 <= 5
-    assert ":CHAN1:SCAL %g" % vdiv in inst.writes
+    assert ":CHAN1:SCAL 1" in inst.writes
+
+
+def test_numbers_are_sent_without_exponents():
+    # the DS1052E silently ignores '2e-05'; it needs '0.00002'
+    inst = FakeInst()
+    scope(inst).fit(1, expected_vpp=0.05, freq_hz=10000, offset=-0.0001)
+    assert ":TIM:SCAL 0.00002" in inst.writes
+    assert ":CHAN1:SCAL 0.01" in inst.writes
+    assert ":CHAN1:OFFS -0.0001" in inst.writes
+    assert not any("e-" in w or "e+" in w for w in inst.writes)

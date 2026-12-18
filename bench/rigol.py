@@ -33,6 +33,12 @@ def _comm_errors():
 COMM_ERRORS = _comm_errors()
 
 
+def num(x: float) -> str:
+    """Plain decimal: the DS1052E silently ignores exponent notation such as '2e-05'."""
+    text = ("%.9f" % x).rstrip("0").rstrip(".")
+    return "0" if text in ("", "-0") else text
+
+
 def nice_ge(x: float) -> float:
     """Smallest 1-2-5 value >= x."""
     exp = math.floor(math.log10(x))
@@ -122,9 +128,9 @@ class Rigol:
 
     def setup(self, ch: int, vdiv: float, tdiv: float, offset: float = 0.0, avg: int = 16):
         self.write(":CHAN%d:DISP ON" % ch)
-        self.write(":CHAN%d:SCAL %g" % (ch, vdiv))
-        self.write(":CHAN%d:OFFS %g" % (ch, offset))
-        self.write(":TIM:SCAL %g" % tdiv)
+        self.write(":CHAN%d:SCAL %s" % (ch, num(vdiv)))
+        self.write(":CHAN%d:OFFS %s" % (ch, num(offset)))
+        self.write(":TIM:SCAL %s" % num(tdiv))
         if avg > 1:
             self.write(":ACQ:TYPE AVER")
             self.write(":ACQ:AVER %d" % avg)
