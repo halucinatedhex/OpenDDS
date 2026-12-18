@@ -71,3 +71,15 @@ void LineAssembler::feed(const uint8_t *d, size_t n, const std::function<void(co
 		put(c);
 	}
 }
+
+bool is_http_request_line(const std::string &line) {
+	static const char *METHODS[] = {"GET", "POST", "PUT", "HEAD", "OPTIONS", "DELETE", "PATCH", "CONNECT", "TRACE"};
+	size_t sp = line.find(' ');
+	if (sp == std::string::npos) return false;
+	std::string m = line.substr(0, sp);
+	bool known = false;
+	for (const char *x : METHODS) known |= m == x;
+	if (!known) return false;
+	size_t sp2 = line.find(' ', sp + 1);
+	return sp2 != std::string::npos && line.compare(sp2 + 1, 5, "HTTP/") == 0;
+}

@@ -1,5 +1,6 @@
 #include <unity.h>
 #include <string>
+#include <vector>
 #include "webapi.h"
 
 using namespace webapi;
@@ -81,6 +82,30 @@ static void test_error_reported_without_stealing_older_errors() {
 	TEST_ASSERT_EQUAL_STRING("-113,\"Undefined header\"", p->pop_error().c_str());
 }
 
+static void test_escape_always_gives_valid_utf8() {
+	// browsers close a WebSocket on a text frame that isn't UTF-8; an SSID or reply can hold any bytes
+	TEST_ASSERT_EQUAL_STRING("caf\xc3\xa9", json_escape("caf\xc3\xa9").c_str());          // valid: unchanged
+	TEST_ASSERT_EQUAL_STRING("\xe2\x82\xac", json_escape("\xe2\x82\xac").c_str());      // euro sign
+	TEST_ASSERT_EQUAL_STRING("a\\ufffd b", json_escape("a\xff b").c_str());
+	TEST_ASSERT_EQUAL_STRING("x\\ufffd", json_escape("x\xc3").c_str());                  // truncated at the end
+	TEST_ASSERT_EQUAL_STRING("\\ufffd\\ufffd", json_escape("\xc0\x80").c_str());       // overlong NUL
+	TEST_ASSERT_EQUAL_STRING("\\ufffd\\ufffd\\ufffd", json_escape("\xed\xa0\x80").c_str());   // surrogate
+	TEST_ASSERT_EQUAL_STRING("\\ufffdA", json_escape("\xe2\x82" "A").c_str());           // cut short by ASCII
+}
+
+static void test_origin() {
+	std::vector<std::string> hosts = {"cyd-dds.local", "192.168.1.50", "192.168.4.1"};
+	TEST_ASSERT_TRUE(origin_ok("http://cyd-dds.local", hosts));
+	TEST_ASSERT_TRUE(origin_ok("http://CYD-DDS.local", hosts));
+	TEST_ASSERT_TRUE(origin_ok("http://192.168.1.50", hosts));
+	TEST_ASSERT_TRUE(origin_ok("http://192.168.4.1:80", hosts));
+	TEST_ASSERT_FALSE(origin_ok("https://evil.example", hosts));
+	TEST_ASSERT_FALSE(origin_ok("http://cyd-dds.local.evil.example", hosts));
+	TEST_ASSERT_FALSE(origin_ok("http://192.168.1.5", hosts));
+	TEST_ASSERT_FALSE(origin_ok("null", hosts));
+	TEST_ASSERT_FALSE(origin_ok("", hosts));
+}
+
 static void test_token() {
 	TEST_ASSERT_TRUE(token_ok("/", ""));
 	TEST_ASSERT_TRUE(token_ok("/?t=abc", "abc"));
@@ -99,5 +124,7 @@ int main() {
 	RUN_TEST(test_handle_bad_messages);
 	RUN_TEST(test_error_reported_without_stealing_older_errors);
 	RUN_TEST(test_token);
+	RUN_TEST(test_escape_always_gives_valid_utf8);
+	RUN_TEST(test_origin);
 	return UNITY_END();
 }

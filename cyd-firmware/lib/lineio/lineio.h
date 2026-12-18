@@ -7,6 +7,9 @@
 #include <functional>
 #include <string>
 
+// "METHOD target HTTP/x" — a browser talking HTTP to the SCPI port (cross-protocol request from a web page)
+bool is_http_request_line(const std::string &line);
+
 class LineAssembler {
 public:
 	static constexpr size_t MAX = 2048;   // a 256-value CSV DATA:USER line is ~1040 bytes

@@ -48,13 +48,24 @@ void tcp_poll() {
 		while (budget-- > 0 && c.available()) {
 			int n = c.read(buf, sizeof buf);
 			if (n <= 0) break;
+			bool drop = false;
 			assemblers[i].feed(buf, (size_t)n, [&](const std::string &line) {
+				if (drop) return;
+				if (is_http_request_line(line)) {   // a web page fetch()ing the SCPI port: run none of it
+					drop = true;
+					return;
+				}
 				std::string r = handler(line);
 				if (!r.empty()) {
 					r += '\n';
 					c.write((const uint8_t *)r.data(), r.size());
 				}
 			}, overflow);
+			if (drop) {
+				c.stop();
+				assemblers[i].reset();
+				break;
+			}
 		}
 	}
 }

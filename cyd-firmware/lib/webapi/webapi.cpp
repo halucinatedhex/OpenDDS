@@ -7,9 +7,48 @@ namespace webapi {
 
 static const char *WAVE_NAMES[8] = {"SIN", "SQU", "TRI", "RAMP", "NRAM", "ECG", "NOIS", "USER"};
 
+// Length of the valid UTF-8 sequence at s[i] (RFC 3629: no overlongs, no surrogates, nothing above U+10FFFF).
+// If invalid, returns 0 and sets *skip to the bytes one U+FFFD replaces (the "maximal subpart", as browsers do).
+static size_t utf8_len(const std::string &s, size_t i, size_t *skip) {
+	*skip = 1;
+	unsigned char c = (unsigned char)s[i];
+	size_t n;
+	unsigned char lo = 0x80, hi = 0xBF;   // allowed range of the second byte
+	if (c >= 0xC2 && c <= 0xDF) n = 2;
+	else if (c >= 0xE0 && c <= 0xEF) {
+		n = 3;
+		if (c == 0xE0) lo = 0xA0;
+		if (c == 0xED) hi = 0x9F;
+	} else if (c >= 0xF0 && c <= 0xF4) {
+		n = 4;
+		if (c == 0xF0) lo = 0x90;
+		if (c == 0xF4) hi = 0x8F;
+	} else
+		return 0;
+	for (size_t k = 1; k < n; k++) {
+		if (i + k >= s.size()) { *skip = k; return 0; }
+		unsigned char b = (unsigned char)s[i + k];
+		bool ok = k == 1 ? (b >= lo && b <= hi) : (b & 0xC0) == 0x80;
+		if (!ok) { *skip = k; return 0; }
+	}
+	return n;
+}
+
 std::string json_escape(const std::string &s) {
 	std::string o;
-	for (unsigned char c : s) {
+	for (size_t i = 0; i < s.size(); i++) {
+		unsigned char c = (unsigned char)s[i];
+		if (c >= 0x80) {
+			size_t skip, n = utf8_len(s, i, &skip);
+			if (n) {
+				o.append(s, i, n);
+				i += n - 1;
+			} else {
+				o += "\\ufffd";
+				i += skip - 1;
+			}
+			continue;
+		}
 		switch (c) {
 		case '"': o += "\\\""; break;
 		case '\\': o += "\\\\"; break;
@@ -146,6 +185,23 @@ std::string handle(const std::string &msg, scpi::Parser &p) {
 	std::string r = p.execute(cmd);
 	int e = p.errors_pushed() != before ? p.last_error() : 0;
 	return reply(id, r, e);
+}
+
+static std::string lower(std::string s) {
+	for (auto &c : s) c = (char)tolower((unsigned char)c);
+	return s;
+}
+
+bool origin_ok(const std::string &origin, const std::vector<std::string> &hosts) {
+	size_t sep = origin.find("://");
+	if (sep == std::string::npos) return false;   // includes "null" (sandboxed or file: pages)
+	std::string host = origin.substr(sep + 3);
+	size_t end = host.find_first_of(":/");
+	if (end != std::string::npos) host = host.substr(0, end);
+	host = lower(host);
+	for (auto &h : hosts)
+		if (!h.empty() && host == lower(h)) return true;
+	return false;
 }
 
 bool token_ok(const std::string &url, const std::string &token) {

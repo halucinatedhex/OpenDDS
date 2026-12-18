@@ -3,6 +3,7 @@
 #include <Preferences.h>
 #include <WebServer.h>
 #include <WebSocketsServer.h>
+#include <WiFi.h>
 #include <esp_random.h>
 #include "generated/web_assets.h"
 #include "net.h"
@@ -28,6 +29,19 @@ const WebAsset *find_asset(const String &path) {
 	for (size_t i = 0; i < WEB_ASSET_COUNT; i++)
 		if (path == WEB_ASSETS[i].path) return &WEB_ASSETS[i];
 	return nullptr;
+}
+
+std::vector<std::string> own_hosts() {
+	return {net_host(), WiFi.localIP().toString().c_str(), WiFi.softAPIP().toString().c_str()};
+}
+
+// A form post from another site (CSRF) carries that site's Origin; a browser always sends Origin on POST.
+bool same_origin() {
+	WebServer &w = net_web();
+	if (!w.hasHeader("Origin")) return true;   // not a browser
+	if (webapi::origin_ok(w.header("Origin").c_str(), own_hosts())) return true;
+	w.send(403, "text/plain", "cross-site request refused");
+	return false;
 }
 
 bool authorised() {
@@ -110,7 +124,14 @@ void webui_begin(scpi::Parser &parser, Instrument &inst, const WebInfoFn &fn) {
 		w.sendHeader("Location", "/");
 		w.send(302, "text/plain", "");
 	});
-	net_set_guard(authorised);   // /save changes the Wi-Fi: same password
+	static const char *collect[] = {"Origin"};
+	w.collectHeaders(collect, 1);
+	net_set_guard([] { return same_origin() && authorised(); });   // /save changes the Wi-Fi
+	wss.onValidateHttpHeader([](String name, String value) {
+		if (!name.equalsIgnoreCase("Origin")) return true;
+		// only pages served by this CYD; other sites the visitor has open must not reach the generator
+		return webapi::origin_ok(value.c_str(), own_hosts());
+	}, nullptr, 0);
 	wss.begin();
 	wss.onEvent(on_ws);
 }

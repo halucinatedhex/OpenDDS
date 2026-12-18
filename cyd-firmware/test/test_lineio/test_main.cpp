@@ -76,12 +76,26 @@ static void test_huge_block_length_does_not_swallow_later_lines() {
 	TEST_ASSERT_EQUAL_STRING("FREQ?", lines[2].c_str());
 }
 
+static void test_http_request_lines_recognised() {
+	// a web page can fetch() port 5025; the request line comes first, so the connection can be dropped
+	// before the body's lines run as SCPI
+	TEST_ASSERT_TRUE(is_http_request_line("POST / HTTP/1.1"));
+	TEST_ASSERT_TRUE(is_http_request_line("GET /x?y HTTP/1.0\r"));
+	TEST_ASSERT_TRUE(is_http_request_line("OPTIONS * HTTP/1.1"));
+	TEST_ASSERT_TRUE(is_http_request_line("PUT /a HTTP/2"));
+	TEST_ASSERT_FALSE(is_http_request_line("*IDN?"));
+	TEST_ASSERT_FALSE(is_http_request_line("FREQ 1000"));
+	TEST_ASSERT_FALSE(is_http_request_line("GET"));
+	TEST_ASSERT_FALSE(is_http_request_line("SYST:COMM:LAN:SSID \"GET / HTTP/1.1\",\"x\""));
+}
+
 int main() {
 	UNITY_BEGIN();
 	RUN_TEST(test_line_endings);
 	RUN_TEST(test_telnet_iac_stripped);
 	RUN_TEST(test_overflow);
 	RUN_TEST(test_reset_drops_partial);
+	RUN_TEST(test_http_request_lines_recognised);
 	RUN_TEST(test_block_bytes_pass_through);
 	RUN_TEST(test_huge_block_length_does_not_swallow_later_lines);
 	return UNITY_END();
