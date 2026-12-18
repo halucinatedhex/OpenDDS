@@ -24,9 +24,12 @@ static void f_set_hs(uint8_t cs, uint16_t ocr) { calls++; got_a = cs; got_inc = 
 static void f_lcd(uint8_t row, const char *t) { calls++; got_a = row; memcpy(got_text, t, 16); got_text[16] = 0; }
 static void f_status(uint8_t out[STATUS_LEN]) { calls++; for (int i = 0; i < STATUS_LEN; i++) out[i] = (uint8_t)(0x10 + i); }
 static void f_pot_step(uint8_t pot, uint8_t dir, uint8_t count) { calls++; got_a = pot; got_b = dir; got_c = count; }
+static int boot_requests;
+static void f_enter_boot(void) { calls++; boot_requests++; }
 
 static const struct dds_ops OPS = {
-	f_set_inc, f_sel_wave, f_load_table, f_run, f_stop, f_set_dac, f_set_hs, f_lcd, f_status, f_pot_step
+	f_set_inc, f_sel_wave, f_load_table, f_run, f_stop, f_set_dac, f_set_hs, f_lcd, f_status, f_pot_step,
+	f_enter_boot
 };
 
 static uint8_t rep[PROTO_REPLY_BUF];
@@ -179,6 +182,15 @@ static void test_status_payload(void) {
 	CHECK(reply_crc_ok(n));
 }
 
+static void test_enter_boot(void) {
+	boot_requests = 0;
+	uint8_t n = send(CMD_ENTER_BOOT, NULL, 0);
+	CHECK(rep[1] == ST_OK && boot_requests == 1 && reply_crc_ok(n));   /* the jump happens after the reply */
+	uint8_t x = 0;
+	send(CMD_ENTER_BOOT, &x, 1);
+	CHECK(rep[1] == ST_BAD_LEN && boot_requests == 1);
+}
+
 int main(void) {
 	test_crc8_check_value();
 	test_ping();
@@ -195,6 +207,7 @@ int main(void) {
 	test_lcd();
 	test_pot_step_ranges();
 	test_status_payload();
+	test_enter_boot();
 	if (failures) { printf("%d proto test(s) FAILED\n", failures); return 1; }
 	printf("all proto tests passed\n");
 	return 0;

@@ -34,6 +34,7 @@ static int8_t expected_len(uint8_t cmd) {
 	case CMD_LCD:      return 17;
 	case CMD_STATUS:   return 0;
 	case CMD_POT_STEP: return 3;
+	case CMD_ENTER_BOOT: return 0;
 	default:           return -1;
 	}
 }
@@ -95,6 +96,9 @@ uint8_t proto_handle(const uint8_t *req, uint8_t n, uint8_t *rep, const struct d
 	case CMD_POT_STEP:
 		if (p[0] > 1 || p[1] > 1 || p[2] == 0 || p[2] > 127) return reply(rep, ST_BAD_ARG, 0);
 		ops->pot_step(p[0], p[1], p[2]);
+		break;
+	case CMD_ENTER_BOOT:
+		ops->enter_boot();
 		break;
 	}
 	return reply(rep, ST_OK, 0);

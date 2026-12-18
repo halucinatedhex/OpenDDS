@@ -15,7 +15,7 @@
 #define PROTO_SYNC        0xA5
 #define PROTO_VERSION     1
 #define FW_MAJOR          0
-#define FW_MINOR          1
+#define FW_MINOR          2
 #define PROTO_MAX_PAYLOAD 65
 #define PROTO_MAX_FRAME   (PROTO_MAX_PAYLOAD + 4)
 #define PROTO_REPLY_BUF   75
@@ -39,6 +39,7 @@
 #define CMD_LCD        0x09
 #define CMD_STATUS     0x0A
 #define CMD_POT_STEP   0x0B
+#define CMD_ENTER_BOOT 0x0C   /* reply OK, then reset into the bootloader (EEPROM[511] = 0xB0 asks it to stay) */
 
 #define WAVE_COUNT     7   /* 0 sine, 1 square, 2 triangle, 3 saw, 4 reverse saw, 5 ECG, 6 noise */
 #define STATUS_LEN     9   /* running, mode, inc[4] LE, link_errors[2] LE, wave_id */
@@ -54,6 +55,7 @@ struct dds_ops {
 	void    (*lcd)(uint8_t row, const char *text16);
 	void    (*status)(uint8_t out[STATUS_LEN]);
 	void    (*pot_step)(uint8_t pot, uint8_t dir, uint8_t count);
+	void    (*enter_boot)(void);                 /* only flags it: the reset happens after the reply is sent */
 };
 
 uint8_t crc8(const uint8_t *d, uint8_t n);
