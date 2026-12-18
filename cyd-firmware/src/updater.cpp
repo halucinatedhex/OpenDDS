@@ -89,7 +89,7 @@ std::string http_words(int code) {
 void run_check() {
 	std::string url = upd::manifest_url(dev_url_, CYD_REPO);
 	if (url.empty()) {
-		set("FAILED", "No update source set: the GitHub repository isn't decided yet. A developer manifest URL can be set.");
+		set("FAILED", "No update source set: this build has no GitHub repository (CYD_REPO). A developer manifest URL can be set over USB.");
 		return;
 	}
 	if (WiFi.status() != WL_CONNECTED) {

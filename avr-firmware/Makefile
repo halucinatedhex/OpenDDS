@@ -31,7 +31,8 @@ APP_MAX    := 14272
 
 all: $(BUILD)/main.hex $(BUILD)/main.lst
 
-$(BUILD)/%.o: src/%.c $(wildcard src/*.h) | $(BUILD)
+$(BUILD)/%.o: src/%.c $(wildcard src/*.h src/boot/*.h) | $(BUILD)
+	@mkdir -p $(dir $@)   # make 3.81 (macOS) also uses this rule for build/boot/*.o
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/main.elf: $(OBJS)

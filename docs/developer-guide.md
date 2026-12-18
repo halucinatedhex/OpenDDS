@@ -66,8 +66,9 @@ The scope probe on CH1 goes on the DAC node: the junction of R18 and R20, before
 tag (`scripts/check_versions.py`), builds, attaches the files, and attaches `cyd-dds-release.json`
 (`scripts/release_manifest.py`) last, because the CYD reads it to find the rest.
 
-**Where the CYD looks.** `-DCYD_REPO=\"owner/name\"` in `platformio.ini` sets the GitHub repository; it's empty
-until one is chosen, and Check now says so. `SYST:UPD:URL "http://<mac>:8000/cyd-dds-release.json"` (over USB) points one
+**Where the CYD looks.** `-DCYD_REPO=\"halucinatedhex/OpenDDS\"` in `platformio.ini` sets the GitHub repository:
+Check now fetches `https://github.com/halucinatedhex/OpenDDS/releases/latest/download/cyd-dds-release.json`.
+Without the flag, Check now says no source is set. `SYST:UPD:URL "http://<mac>:8000/cyd-dds-release.json"` (over USB) points one
 CYD at a manifest you serve yourself (`python3 -m http.server` in a folder with the manifest and its files),
 for testing before a release.
 
