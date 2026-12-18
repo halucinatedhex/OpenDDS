@@ -29,3 +29,13 @@ which the CYD's update and rollback checks don't need.
 4. **On a network with internet:** Check now reports that no release exists yet (HTTP 404). With a developer manifest
    (developer guide, "Updates and releases"), Check now offers the update, and Install installs it and restarts.
 5. **A real release:** tag `v0.5.0`, then Check now on a CYD running `0.5.0-dev` offers 0.5.0.
+
+## On the bench, 2026-12-18 morning (owner present)
+
+| Check | Result |
+|---|---|
+| AVR build | `main.bin` 4296 bytes; bootloader 1810 of 2048 bytes. |
+| Bootloader install (owner-approved) | One 16 KB image written and verified; fuses now lfuse 0x3F, hfuse 0xC8, lock 0xFF. After reconnecting the CYD: `DIAG:PING?` 1,0,2, output on/off works, no errors, 200 pings without a failure. |
+| AVR update over USB (`bench/avr_update.py`, owner-approved) | `0,"No error"`, "The waveform chip is updated.", AVR 0.2 afterwards, the instrument works. |
+| Heap after it | Largest block 45 KB (53 KB after a restart): short of what HTTPS needs. Fixed: the CYD now restarts 2 s after a successful AVR update. |
+

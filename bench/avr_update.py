@@ -28,7 +28,10 @@ def main(argv=None) -> int:
     print("before:", p.q("DIAG:PING?"))
     e = u.send_image(p, data, part="AVR")
     print("result:", e, p.q("SYST:UPD:STAT?", timeout=5))
-    print("after:", p.q("DIAG:PING?"), p.q("*IDN?"))
+    if e.startswith("0,"):
+        p.settle(12)   # the CYD restarts 2 s after a successful AVR update
+        p.clear()
+    print("after:", p.q("DIAG:PING?"), p.q("*IDN?"), "heap:", p.q("DIAG:HEAP?"))
     return 0 if e.startswith("0,") else 1
 
 

@@ -147,8 +147,8 @@ hotspot has none).
   meanwhile; don't unplug it.
 - **The new image checks itself.** It must bring up the waveform chip link, the touchscreen and the web page
   within 60 seconds. If it doesn't, the CYD restarts into the version it had before, by itself.
-- **A newer waveform chip (AVR) release:** the button becomes **Install AVR**. It takes about ten seconds. The
-  output is off afterwards. This needs the AVR bootloader, which is installed once with the USBasp
+- **A newer waveform chip (AVR) release:** the button becomes **Install AVR**. It takes about ten seconds,
+  then the CYD restarts; the output is off afterwards. This needs the AVR bootloader, which is installed once with the USBasp
   ([install.md](install.md)); without it, the CYD says so and changes nothing.
 - **If an AVR update is cut off** (power lost, cable pulled), the waveform chip waits in its bootloader, and the
   next **Install AVR** finishes the job.

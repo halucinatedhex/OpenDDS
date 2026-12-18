@@ -41,7 +41,8 @@ esp_ota_handle_t loc_handle_ = 0;
 const esp_partition_t *loc_part_ = nullptr;
 upd::Download loc_dl_;
 bool loc_open_ = false;
-bool loc_avr_ = false;            // the serial update is for the AVR: collected in RAM, then sent over the link
+bool loc_avr_ = false;
+uint32_t restart_at_ = 0;         // a restart after an AVR update, once its reply is out (0 = none)            // the serial update is for the AVR: collected in RAM, then sent over the link
 std::vector<uint8_t> loc_img_;
 
 void set(const char *phase, const std::string &words) {
@@ -226,7 +227,12 @@ int write_avr(const uint8_t *img, size_t n, const std::string &version) {
 		set("FAILED", why.empty() ? std::string("The AVR link isn't available.") : why);
 		return -240;
 	}
-	set("DONE", "The waveform chip is updated" + (version.empty() ? std::string(".") : " to " + version + "."));
+	// The install leaves the heap fragmented (the image buffer, screen redraws), short of the block HTTPS needs:
+	// restart, as after a CYD update, but only once the reply has gone out
+	set("DONE", "The waveform chip is updated" + (version.empty() ? std::string("") : " to " + version) +
+	                ". Restarting…");
+	restart_at_ = millis() + 2000;
+	if (!restart_at_) restart_at_ = 1;
 	return 0;
 }
 
@@ -312,6 +318,10 @@ void updater_begin(const UpdaterEnv &env) {
 void updater_health(unsigned part) { health_ |= part; }
 
 void updater_tick(uint32_t now) {
+	if (restart_at_ && (int32_t)(now - restart_at_) >= 0) {
+		Serial.flush();
+		esp_restart();
+	}
 	if (pending_) {
 		uint32_t up = now - boot_ms_;
 		if (fail_next_ && up >= FAILNEXT_MS) {
