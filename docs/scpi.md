@@ -73,6 +73,24 @@ the command fails.
 | `SYSTem:COMMunicate:LAN:WPASsword "<password>"` | up to 63 characters; `""` clears it | `1`/`0` (whether one is set; never the password) | The web page password (user `cyd`). Stored. TCP and USB are not affected. |
 | `SYSTem:COMMunicate:LAN:IP?` / `:HOSTname?` / `:STATus?` | | address / `cyd-dds.local` / `CONNECTED <ssid>`, `CONNECTING <ssid>`, `AP <hotspot>` or `OFF` | |
 
+### Updates
+
+| Command | Range | Query returns | Notes |
+|---|---|---|---|
+| `SYSTem:UPDate:CHECk` | | | Fetches the release manifest. The check runs from the main loop; poll `SYST:UPD:STAT?`. |
+| `SYSTem:UPDate:STATe?` | | `"<phase>","<words>"` | Phase is `IDLE`, `CHECKING`, `UPTODATE`, `AVAILABLE`, `INSTALLING`, `FAILED` or `DONE`. The words are what the touchscreen shows. |
+| `SYSTem:UPDate:LATest?` | | `"<version>","<AVR version>",<CYD newer 0\|1>,<AVR newer 0\|1>` | From the last successful check; empty strings before one. |
+| `SYSTem:UPDate:INSTall` | `CYD`, `AVR` | | Installs from the last check. -221 if that part has no newer version, or something else is busy. The CYD restarts into its new image. |
+| `SYSTem:UPDate:URL "<url>"` | `http://` or `https://`, or `""` | the URL | A developer manifest URL instead of the GitHub release. Stored. `""` returns to the default. |
+| `SYSTem:UPDate:LOCal:BEGin <size>,"<sha256>"[,CYD\|AVR]` | CYD: up to 1966080 bytes; AVR: up to 14272 | | Starts an update over USB (default target CYD). |
+| `SYSTem:UPDate:LOCal:DATA <block>` | a definite-length block, e.g. `#41024…` | | The next part of the image, in order. Confirm each with `*OPC?` before sending the next (the serial buffer is small). |
+| `SYSTem:UPDate:LOCal:END` | | | Checks the size and SHA-256 (-224 if wrong). CYD: checks the image and selects it; restart with `SYST:REB`. AVR: writes it through the bootloader (about 10 s). |
+| `SYSTem:UPDate:LOCal:ABORt` | | | Abandons a USB update. The running firmware is untouched. |
+| `SYSTem:REBoot` | | | Restarts the CYD. |
+
+Update errors: -221 busy or nothing to install, -222 too big, -224 bad size, hash or image, -240 the download,
+the flash write or the AVR link failed (the words in `SYST:UPD:STAT?` say which).
+
 ## Levels and the ±5 V rule
 
 The output must stay within ±5 V, so a setting is refused (-222, nothing changes) when either of these holds:
@@ -143,4 +161,6 @@ These commands go around the instrument model. Use them for link testing only.
 | `DIAG:TOUCHCAL DEFAULT\|CLEAR` / `DIAG:TOUCHCAL?` | Stores the default touch calibration (and leaves the calibration screen), or clears it so calibration runs at the next start. The query returns `1` if a calibration is stored. |
 | `DIAG:HEAP?` | `<free bytes>,<largest free block>` |
 | `DIAG:WEB?` | `<files>,<bytes>`: the web page files built into the firmware, and their gzipped size. |
+| `DIAG:OTA?` | `<slot>,<state>,<seconds left>`: the running slot (`ota_0`/`ota_1`), its state (`VALID`, `PENDING`, `UNDEFINED` after a USB flash, …) and the seconds left for a pending image's health check, or -1. |
+| `DIAG:OTA:FAILNEXT` | Makes the next pending image fail its health check (15 s after it starts), to test the rollback. |
 | `DIAG:SCREEN?` | **USB only.** Answers with a `#6153600` block: 240 rows of 320 pixels, RGB565, big-endian. `bench/screenshot.py` saves it as a PNG. Takes about 14 s. |

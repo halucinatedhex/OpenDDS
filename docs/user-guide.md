@@ -90,7 +90,7 @@ including the user wave. Each slot shows its frequency, waveform and amplitude. 
 | BRIGHTNESS | Backlight, 10–100%. |
 | TOUCH | Runs touch calibration again. |
 | VERSIONS | Firmware versions of the CYD and the waveform chip. |
-| UPDATES | Firmware updates from GitHub. Not available yet (phase 5b). |
+| UPDATES | **Check now**, then **Install** when a newer release is found. See [Updates](#updates). |
 
 | Paper | Synthwave |
 |---|---|
@@ -135,6 +135,26 @@ with `SYST:COMM:LAN:WPAS "secret"` over USB. Browsers then ask for it, with the 
 - Clear it the same way, with an empty password.
 - TCP port 5025 and USB stay open either way.
 - If you forget the password, clear it over USB.
+
+## Updates
+
+The CYD looks for a newer release only when you ask: Settings → UPDATES → **Check now** on the touchscreen, or
+⚙ → Updates → **Check now** on the web page. It needs the CYD on a network with internet access (the setup
+hotspot has none).
+
+- **A newer CYD release:** the button becomes **Install**. The CYD downloads the image into its spare slot,
+  checks its size and SHA-256, and restarts into it. The touchscreen shows the progress and ignores touches
+  meanwhile; don't unplug it.
+- **The new image checks itself.** It must bring up the waveform chip link, the touchscreen and the web page
+  within 60 seconds. If it doesn't, the CYD restarts into the version it had before, by itself.
+- **A newer waveform chip (AVR) release:** the button becomes **Install AVR**. It takes about ten seconds. The
+  output is off afterwards. This needs the AVR bootloader, which is installed once with the USBasp
+  ([install.md](install.md)); without it, the CYD says so and changes nothing.
+- **If an AVR update is cut off** (power lost, cable pulled), the waveform chip waits in its bootloader, and the
+  next **Install AVR** finishes the job.
+
+Developers can point the check at their own manifest (`SYST:UPD:URL`) and install over USB (see
+[developer-guide.md](developer-guide.md#updates-and-releases)).
 
 ## Controlling it from a computer
 
