@@ -1,0 +1,49 @@
+// Minimal SCPI parser: header matching (long/short forms, optional [nodes]), queries, numeric parameters with
+// units, character data, strings, definite-length blocks, an IEEE 488.2 style error queue.
+// Each ';'-separated unit is matched from the root (no SCPI path inheritance). Host-tested (test_scpi).
+#pragma once
+#include <deque>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace scpi {
+
+struct Param {
+	enum Kind { NUM, WORD, STR, BLOCK } kind;
+	double num;          // NUM: value after unit scaling
+	std::string text;    // WORD: upper-cased; STR: without quotes; BLOCK: raw bytes; NUM: original text
+	bool has_unit;
+};
+
+struct Ctx {
+	std::vector<Param> params;
+	bool query = false;
+	std::string out;     // a query's answer
+	int err = 0;         // a handler sets an SCPI error code here
+};
+
+using Handler = std::function<void(Ctx &)>;
+
+class Parser {
+public:
+	static constexpr size_t QUEUE_MAX = 10;
+	void add(const char *pattern, Handler h);
+	std::string execute(const std::string &line);   // response without '\n', "" when the line has no query
+	void push_error(int code);
+	std::string pop_error();
+	size_t error_count() const { return errors_.size(); }
+	void clear_errors() { errors_.clear(); }
+
+private:
+	struct Node { std::string longf, shortf; bool optional; };
+	struct Entry { std::vector<Node> nodes; Handler h; };
+	bool match(const Entry &e, const std::vector<std::string> &mn) const;
+	std::vector<Entry> entries_;
+	std::deque<int> errors_;
+};
+
+double unit_scale(const std::string &suffix, bool *ok);
+const char *error_text(int code);
+
+}  // namespace scpi
