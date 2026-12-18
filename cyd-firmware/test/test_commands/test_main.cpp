@@ -35,6 +35,8 @@ static Instrument *inst;
 static scpi::Parser *p;
 static std::string wifi_ssid, wifi_pass;
 static bool abort_ack;
+static std::string theme = "BENCH";
+static int bright = 80;
 
 void setUp() {
 	frames.clear();
@@ -53,6 +55,14 @@ void setUp() {
 	sys.serial = "A1B2C3D4E5F6";
 	sys.link_errors = [] { return 5u; };
 	sys.link_abort = [] { return abort_ack; };
+	sys.theme_get = [] { return theme; };
+	sys.theme_set = [](const std::string &t) {
+		if (t != "BENCH" && t != "SYNTH" && t != "PAPER") return -224;
+		theme = t;
+		return 0;
+	};
+	sys.bright_get = [] { return bright; };
+	sys.bright_set = [](int b) { if (b < 10 || b > 100) return -222; bright = b; return 0; };
 	abort_ack = true;
 	register_commands(*p, *inst, fake, *pots, net, sys);
 	frames.clear();
@@ -191,6 +201,18 @@ static void test_diag() {
 	TEST_ASSERT_EQUAL_STRING("CYD-DDS,DDS-1,A1B2C3D4E5F6," CYD_VERSION "/?", run("*IDN?").c_str());
 }
 
+static void test_display() {
+	TEST_ASSERT_EQUAL_STRING("SYNTH", run("DISP:THEM SYNTH;DISP:THEM?").c_str());
+	TEST_ASSERT_EQUAL_STRING("PAPER", run("DISPLAY:THEME paper;DISP:THEM?").c_str());
+	run("DISP:THEM FOO");
+	TEST_ASSERT_EQUAL_STRING("-224,\"Illegal parameter value\"", err().c_str());
+	TEST_ASSERT_EQUAL_STRING("50", run("DISP:BRIG 50;DISP:BRIG?").c_str());
+	run("DISP:BRIG 5");
+	TEST_ASSERT_EQUAL_STRING("-222,\"Data out of range\"", err().c_str());
+	run("DISP:BRIG 50.5");
+	TEST_ASSERT_EQUAL_STRING("-224,\"Illegal parameter value\"", err().c_str());
+}
+
 int main() {
 	UNITY_BEGIN();
 	RUN_TEST(test_identity_and_commons);
@@ -201,5 +223,6 @@ int main() {
 	RUN_TEST(test_presets);
 	RUN_TEST(test_lan);
 	RUN_TEST(test_diag);
+	RUN_TEST(test_display);
 	return UNITY_END();
 }

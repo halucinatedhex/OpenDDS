@@ -16,6 +16,10 @@ struct SysInfo {
 	std::string serial;                      // MAC as hex, for *IDN?
 	std::function<unsigned()> link_errors;   // CYD-side failed link attempts
 	std::function<bool()> link_abort;        // test-only abandoned frame; false if no ack
+	std::function<std::string()> theme_get;  // display theme name (upper case)
+	std::function<int(const std::string &)> theme_set;   // 0 or -224
+	std::function<int()> bright_get;         // backlight percent
+	std::function<int(int)> bright_set;      // 0 or -222
 };
 
 void register_commands(scpi::Parser &p, Instrument &inst, LinkFn link, Pots &pots, const NetInfo &net,

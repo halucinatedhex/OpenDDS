@@ -1,8 +1,10 @@
-// cyd-dds CYD firmware, phase 3: SCPI instrument over USB serial and TCP 5025, Wi-Fi with a setup hotspot.
-// One task (Arduino loop) owns the instrument: serial, TCP, the web server and the sweep tick are all polled here.
+// cyd-dds CYD firmware: SCPI instrument over USB serial and TCP 5025, Wi-Fi with a setup hotspot, LVGL touch UI.
+// One task (Arduino loop) owns the instrument: serial, TCP, the web server, the UI and the sweep tick are polled here.
 #include <Arduino.h>
-#include <TFT_eSPI.h>
+#include <esp_heap_caps.h>
+#include <lvgl.h>
 #include "commands.h"
+#include "display.h"
 #include "instrument.h"
 #include "lineio.h"
 #include "link.h"
@@ -11,69 +13,84 @@
 #include "scpi.h"
 #include "store_nvs.h"
 #include "tcp.h"
+#include "themes.h"
+#include "ui_settings.h"
 #include "version.h"
 
-static TFT_eSPI tft;
 static Pots pots(link_transact);
 static NvsStore store;
 static Instrument inst(link_transact, pots, &store);
 static scpi::Parser parser;
 static LineAssembler serial_lines;
-static uint32_t last_ping, last_net_draw;
-static int avr_state = -1;   // -1 unknown, 0 absent, 1 present
-static std::string avr_ver, net_shown;
+static lv_obj_t *status_label;
 
-static void draw_row(int row, uint16_t color, const String &text) {
-	tft.fillRect(0, 8 + row * 22, tft.width(), 20, TFT_BLACK);
-	tft.setTextColor(color, TFT_BLACK);
-	tft.drawString(text.substring(0, 38), 6, 8 + row * 22, 2);
-}
-
-static void draw_state() {
+// Placeholder until the screens land (phase 4 task 3).
+static void placeholder_refresh() {
+	if (!status_label) return;
 	const State &s = inst.state();
-	static const char *W[] = {"SIN", "SQU", "TRI", "RAMP", "NRAM", "ECG", "NOIS", "USER"};
-	char b[64];
-	snprintf(b, sizeof b, "%s %.6g Hz  %s", W[(int)s.wave], s.freq, s.output ? "ON" : "off");
-	draw_row(3, s.output ? TFT_GREEN : TFT_LIGHTGREY, b);
-	snprintf(b, sizeof b, "%.3g Vpp  offset %.3g V%s%s", s.vpp, s.offset, s.sweep ? "  SWEEP" : "", s.hs ? "  HS" : "");
-	draw_row(4, TFT_LIGHTGREY, b);
+	lv_label_set_text_fmt(status_label, "CYD-DDS " CYD_VERSION "\n%.6g Hz  %s\n%s", s.freq, s.output ? "ON" : "off",
+	                      net_status().c_str());
 }
 
-static void ping() {
-	proto::Reply r;
-	bool ok = link_transact(proto::CMD_PING, nullptr, 0, &r) == proto::LINK_OK && r.status == proto::ST_OK && r.len == 3;
-	if (ok) avr_ver = std::to_string(r.payload[1]) + "." + std::to_string(r.payload[2]);
-	if ((int)ok != avr_state) {
-		avr_state = ok;
-		draw_row(1, ok ? TFT_GREEN : TFT_RED, ok ? String("AVR v") + avr_ver.c_str() : String("no AVR"));
-	}
+static void placeholder_screen() {
+	const Palette &t = THEMES[settings_theme()];
+	lv_obj_t *scr = lv_screen_active();
+	lv_obj_set_style_bg_color(scr, lv_color_hex(t.bg), 0);
+	lv_obj_t *card = lv_obj_create(scr);
+	lv_obj_set_size(card, 300, 120);
+	lv_obj_center(card);
+	lv_obj_set_style_bg_color(card, lv_color_hex(t.card), 0);
+	lv_obj_set_style_border_color(card, lv_color_hex(t.line), 0);
+	lv_obj_set_style_radius(card, 14, 0);
+	status_label = lv_label_create(card);
+	lv_obj_set_style_text_color(status_label, lv_color_hex(t.text), 0);
+	lv_obj_t *acc = lv_label_create(scr);
+	lv_label_set_text(acc, "DDS");
+	lv_obj_set_style_text_color(acc, lv_color_hex(t.accent), 0);
+	lv_obj_set_style_text_font(acc, &lv_font_montserrat_40, 0);
+	lv_obj_align(acc, LV_ALIGN_TOP_MID, 0, 4);
+	placeholder_refresh();
 }
 
-static void draw_net() {
-	std::string s = net_status() + "  " + net_ip();
-	if (tcp_clients()) s += "  tcp:" + std::to_string(tcp_clients());
-	if (s == net_shown) return;
-	net_shown = s;
-	draw_row(2, s.rfind("CONNECTED", 0) == 0 ? TFT_CYAN : TFT_YELLOW, s.c_str());
+static bool is_screen_query(const std::string &l) {
+	std::string u;
+	for (char c : l) if (c != ' ' && c != '\r') u += (char)toupper((unsigned char)c);
+	return u == "DIAG:SCREEN?" || u == "DIAGNOSTIC:SCREEN?";
 }
 
-static std::string handle_line(const std::string &line) {
-	std::string r = parser.execute(line);
-	draw_row(6, TFT_CYAN, String("> ") + line.substr(0, 40).c_str());
-	draw_row(7, parser.error_count() ? TFT_ORANGE : TFT_GREEN,
-	         r.empty() ? (parser.error_count() ? "(error queued)" : "ok") : r.substr(0, 40).c_str());
-	return r;
+static void register_device_commands() {
+	using scpi::Ctx;
+	using scpi::Param;
+	parser.add("DIAGnostic:TOUCH", [](Ctx &c) {
+		if (c.query) { c.err = -113; return; }
+		if (c.params.size() < 2) { c.err = -109; return; }
+		if (c.params.size() > 3) { c.err = -108; return; }
+		for (auto &p : c.params) if (p.kind != Param::NUM) { c.err = -104; return; }
+		double x = c.params[0].num, y = c.params[1].num, ms = c.params.size() == 3 ? c.params[2].num : 120;
+		if (x < 0 || x > 319 || y < 0 || y > 239 || ms < 10 || ms > 5000) { c.err = -222; return; }
+		display_inject((int)x, (int)y, (uint32_t)ms);
+	});
+	parser.add("DIAGnostic:TOUCHCAL", [](Ctx &c) {
+		if (c.query) { TouchCal t; c.out = settings_cal(&t) ? "1" : "0"; return; }
+		if (c.params.size() != 1 || c.params[0].kind != Param::WORD) { c.err = -109; return; }
+		if (c.params[0].text == "DEFAULT") { settings_set_cal(touchcal_default()); display_set_cal(touchcal_default()); }
+		else if (c.params[0].text == "CLEAR") settings_clear_cal();
+		else c.err = -224;
+	});
+	parser.add("DIAGnostic:HEAP", [](Ctx &c) {
+		if (!c.query) { c.err = -113; return; }
+		c.out = std::to_string(ESP.getFreeHeap()) + "," + std::to_string(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+	});
 }
 
 void setup() {
 	Serial.setRxBufferSize(4096);   // a binary DATA:USER block arrives in one burst; must precede begin()
 	Serial.begin(115200);
 	link_init();
-	tft.init();
-	tft.setRotation(1);
-	tft.fillScreen(TFT_BLACK);
-	draw_row(0, TFT_WHITE, "CYD-DDS " CYD_VERSION);
-	ping();
+	display_begin();
+	display_backlight(settings_brightness());
+	TouchCal cal;
+	if (settings_cal(&cal)) display_set_cal(cal);
 	int e = inst.begin();
 	if (e) parser.push_error(e);
 	net_begin();
@@ -87,11 +104,25 @@ void setup() {
 	sys.serial = net_mac_hex();
 	sys.link_errors = link_error_count;
 	sys.link_abort = link_abort_test;
+	sys.theme_get = [] { return std::string(THEMES[settings_theme()].name); };
+	sys.theme_set = [](const std::string &name) {
+		int i = theme_index(name);
+		if (i < 0) return -224;
+		settings_set_theme(i);
+		return 0;
+	};
+	sys.bright_get = [] { return settings_brightness(); };
+	sys.bright_set = [](int b) {
+		if (b < 10 || b > 100) return -222;
+		settings_set_brightness(b);
+		display_backlight(b);
+		return 0;
+	};
 	register_commands(parser, inst, link_transact, pots, net, sys);
-	inst.on_change = draw_state;
-	tcp_begin(handle_line, [] { parser.push_error(-102); });
-	draw_state();
-	last_ping = millis();
+	register_device_commands();
+	placeholder_screen();
+	inst.on_change = placeholder_refresh;
+	tcp_begin([](const std::string &line) { return parser.execute(line); }, [] { parser.push_error(-102); });
 }
 
 void loop() {
@@ -100,20 +131,16 @@ void loop() {
 	while (n < sizeof buf && Serial.available()) buf[n++] = (uint8_t)Serial.read();
 	if (n) {
 		serial_lines.feed(buf, n, [](const std::string &line) {
-			std::string r = handle_line(line);
+			if (is_screen_query(line)) {
+				display_stream_screen(Serial);
+				return;
+			}
+			std::string r = parser.execute(line);
 			if (!r.empty()) Serial.println(r.c_str());
 		}, [] { parser.push_error(-102); });
-		last_ping = millis();
 	}
 	tcp_poll();
 	net_poll();
 	inst.tick(millis());
-	if (millis() - last_ping > 5000) {
-		if (!inst.state().sweep) ping();
-		last_ping = millis();
-	}
-	if (millis() - last_net_draw > 1000) {
-		draw_net();
-		last_net_draw = millis();
-	}
+	display_poll();
 }

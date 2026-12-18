@@ -230,6 +230,21 @@ void register_commands(scpi::Parser &p, Instrument &inst, LinkFn link, Pots &pot
 
 	p.add("CALibration:STATe", query_only([](Ctx &c) { c.out = "NOMINAL"; }));
 
+	// --- display (touch UI) ---
+	p.add("DISPlay:THEMe", [sys](Ctx &c) {
+		if (!sys.theme_get || !sys.theme_set) { c.err = -113; return; }
+		if (c.query) { c.out = sys.theme_get(); return; }
+		if (!one_param(c)) return;
+		if (c.params[0].kind != Param::WORD) { c.err = -104; return; }
+		set_err(c, sys.theme_set(c.params[0].text));
+	});
+	p.add("DISPlay:BRIGhtness", [sys](Ctx &c) {
+		if (!sys.bright_get || !sys.bright_set) { c.err = -113; return; }
+		if (c.query) { c.out = std::to_string(sys.bright_get()); return; }
+		int v;
+		if (int_param(c, &v)) set_err(c, sys.bright_set(v));
+	});
+
 	// --- network ---
 	p.add("SYSTem:COMMunicate:LAN:SSID", command_only([net](Ctx &c) {
 		if (c.params.size() < 2) { c.err = -109; return; }
