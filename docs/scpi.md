@@ -55,7 +55,7 @@ the command fails.
 | `OUTPut:SYNC` | bool | `1`/`0` | Sync pulse on PD5. The top frequency drops to about 2/3 of normal. Turns HS off. |
 | `[SOURce:]FREQuency` | 0.01 Hz – 250 kHz | `%.10g` Hz | Resolution is 16 MHz/(10·2³²), about 0.37 mHz (0.25 mHz with sync). |
 | `[SOURce:]FUNCtion` | `SINusoid`, `SQUare`, `TRIangle`, `RAMP`, `NRAMp`, `ECG`, `NOISe`, `USER` | the short form, e.g. `SIN` | `NRAMp` is a falling ramp. `USER` plays the table loaded with `DATA:USER`. |
-| `[SOURce:]DATA:USER` | 256 values 0–255, as CSV or a `#3256` block | | 128 is mid-scale. If USER is the active wave, the new table plays at once. |
+| `[SOURce:]DATA:USER` | 256 values 0–255, as CSV or a `#3256` block | the 256 values as CSV | 128 is mid-scale. If USER is the active wave, the new table plays at once. |
 | `[SOURce:]VOLTage` | 0–10 Vpp | Vpp | Nominal until calibration (see below). |
 | `[SOURce:]VOLTage:OFFSet` | ±5 V | V | |
 | `HS:FREQuency` | 0.12 Hz – 8 MHz | Hz | High-speed square wave from Timer1 on PD5. The frequency steps are 16 MHz/(2·N·k). |
@@ -64,10 +64,13 @@ the command fails.
 | `[SOURce:]SWEep:TIME` | 0.05–3600 s | s | One sweep, which then repeats. |
 | `[SOURce:]SWEep:SPACing` | `LINear`, `LOGarithmic` | `LIN`/`LOG` | |
 | `[SOURce:]SWEep:STATe` | bool | `1`/`0` | Steps up to 50 times a second. Each step leaves a flat spot of about 1 ms. While a sweep runs, `FREQ` only stores the frequency, and turning the sweep off returns to it. |
+| `MEMory:STATe:VALid? n` | 0–9 | `1`/`0` | Whether preset slot n holds settings. |
+| `MEMory:STATe:SUMMary? n` | 0–9 | `<freq>,<wave>,<vpp>,<offset>`, or `""` if empty | A summary of slot n, for listing the presets. |
 | `CALibration:STATe?` | | `NOMINAL` | Becomes `CALIBRATED` in phase 2. |
 | `DISPlay:THEMe` | `BENCH`, `STUDIO`, `SYNTH`, `PAPER`, `PHOSPHOR`, `DARK`, `AMBER` | the name | The touchscreen theme. Stored. The touch UI redraws in the new theme. |
 | `DISPlay:BRIGhtness` | 10–100 (whole numbers) | percent | Backlight. Stored. |
 | `SYSTem:COMMunicate:LAN:SSID "<ssid>","<password>"` | | | Saves the Wi-Fi network and joins it. Over USB this is the way to set up Wi-Fi without the setup hotspot. |
+| `SYSTem:COMMunicate:LAN:WPASsword "<password>"` | up to 63 characters; `""` clears it | `1`/`0` (whether one is set; never the password) | The web page password (user `cyd`). Stored. TCP and USB are not affected. |
 | `SYSTem:COMMunicate:LAN:IP?` / `:HOSTname?` / `:STATus?` | | address / `cyd-dds.local` / `CONNECTED <ssid>`, `CONNECTING <ssid>`, `AP <hotspot>` or `OFF` | |
 
 ## Levels and the ±5 V rule
@@ -88,6 +91,21 @@ amplitude up. At power-up both pots are homed with the amplitude first.
 
 Until phase 2 calibration, the amplitude and offset come from the nominal circuit model and can be off by 10% or
 more. `CAL:STAT?` reports `NOMINAL` until then.
+
+## The web page's WebSocket
+
+The web page sends the same SCPI commands, over a WebSocket on port 81 (`ws://cyd-dds.local:81/`). A client of
+your own can use it too.
+
+- **Requests:** each text frame is `{"id":<int>,"cmd":"<one SCPI line>"}`. The line must not contain CR or LF,
+  and must be at most 2048 bytes.
+- **Replies:** `{"t":"r","id":<id>,"r":"<reply>","e":<code>,"m":"<error text>"}`.
+  - `e` is 0 unless that line caused an error.
+  - The error also stays in the shared `SYST:ERR?` queue.
+- **Pushed messages:** the CYD sends `{"t":"state",...}` on connect and after any change, from any source, at
+  most every 0.1 s. It sends `{"t":"info",...}` on connect and every 5 s.
+- **Password:** with a page password set, `GET /api/token` (Basic auth, user `cyd`) returns a token. Connect
+  with `ws://cyd-dds.local:81/?t=<token>`.
 
 ## Errors
 
@@ -122,4 +140,5 @@ These commands go around the instrument model. Use them for link testing only.
 | `DIAG:TOUCH x,y[,ms]` | Presses the touchscreen at screen pixel x,y for ms milliseconds (default 120), as if touched. Used by `bench/ui_check.py`. |
 | `DIAG:TOUCHCAL DEFAULT\|CLEAR` / `DIAG:TOUCHCAL?` | Stores the default touch calibration (and leaves the calibration screen), or clears it so calibration runs at the next start. The query returns `1` if a calibration is stored. |
 | `DIAG:HEAP?` | `<free bytes>,<largest free block>` |
+| `DIAG:WEB?` | `<files>,<bytes>`: the web page files built into the firmware, and their gzipped size. |
 | `DIAG:SCREEN?` | **USB only.** Answers with a `#6153600` block: 240 rows of 320 pixels, RGB565, big-endian. `bench/screenshot.py` saves it as a PNG. Takes about 14 s. |

@@ -1,8 +1,9 @@
 # CYD-DDS user guide
 
 CYD-DDS is a function generator, 0.01 Hz to 250 kHz, built from the "AVR DDS signal generator V2.0" kit with an
-ESP32 touchscreen board (CYD) as its front panel. You can control it three ways: the touchscreen, a web page
-(coming in the next phase), or SCPI commands from a computer (see [scpi.md](scpi.md)).
+ESP32 touchscreen board (CYD) as its front panel. You can control it three ways: the touchscreen, a web page, or
+SCPI commands from a computer (see [scpi.md](scpi.md)). All three stay in step: a change made in one shows in the
+others at once.
 
 > **Levels are nominal for now.** The amplitude and offset come from the circuit's design values until the
 > digital pots are fitted and calibrated. Expect them to be off by 10% or more. The screen shows a `NOMINAL` badge
@@ -85,11 +86,11 @@ including the user wave. Each slot shows its frequency, waveform and amplitude. 
 | Row | |
 |---|---|
 | WI-FI | The connection and address. **Hotspot** starts the setup hotspot now (see below). |
-| THEME | Tap to step through Bench, Studio, Synthwave, Paper, Phosphor, Dark and Amber, the themes of OpenOWON. The web page will use the same setting. |
+| THEME | Tap to step through Bench, Studio, Synthwave, Paper, Phosphor, Dark and Amber, the themes of OpenOWON. The web page follows the same setting. |
 | BRIGHTNESS | Backlight, 10–100%. |
 | TOUCH | Runs touch calibration again. |
 | VERSIONS | Firmware versions of the CYD and the waveform chip. |
-| UPDATES | Firmware updates from GitHub, coming in phase 5b. |
+| UPDATES | Firmware updates from GitHub. Not available yet (phase 5b). |
 
 | Paper | Synthwave |
 |---|---|
@@ -107,6 +108,33 @@ Over USB, you can do the same thing with the SCPI command `SYST:COMM:LAN:SSID "n
 
 If the saved network can't be reached for 30 seconds, the hotspot comes back. It closes again 10 seconds after
 the CYD connects.
+
+## Web page
+
+Once the CYD is on your network, open **http://cyd-dds.local** (or the address shown in Settings). On the setup
+hotspot, before a network is saved, the same address shows the Wi-Fi setup page instead.
+
+The page has the same themes as the touchscreen, and they are one setting: choosing a theme on the page changes
+the touchscreen too.
+
+| Part | What it does |
+|---|---|
+| Top bar | The connection dot (red while reconnecting), the `NOMINAL` tag, the theme picker and ⚙ for settings. A banner under it explains a lost connection, or a waveform chip that isn't answering. |
+| Output | **Waveforms:** the waveform buttons. **Values:** click the frequency, amplitude or offset to type a new value, with or without a unit (`1.5k`, `440`, `250 kHz`, `500m`, `-1.2`), then press Enter. A refused value shows why, in red, and the field stays open. **Buttons:** OUTPUT, SYNC and the HS square output (click its frequency to change it). |
+| Waveform | **Preview:** the table the generator is playing. **Draw:** sketch a user wave with the mouse or a finger. **Load CSV…:** load 256 values (0–255, separated by commas, spaces or new lines). Check the preview, then **Send as user wave**. A file with the wrong count or a bad value is refused, with the reason, before anything is sent. |
+| Sweep | Click start, stop or time to change them. Choose LIN or LOG, and turn the sweep on or off. |
+| Presets | Click a slot to recall it. **Save** stores the current settings in that slot. |
+| ⚙ Settings | **Wi-Fi:** status, the address, and "Change network". **Page password:** see below. **Display:** touchscreen brightness. **Firmware:** the versions. **Calibration:** the level state. **SCPI console:** type any command and see the reply. |
+
+### Page password
+
+By default, anyone on your network can use the page. To require a password, set one under ⚙ → Page password, or
+with `SYST:COMM:LAN:WPAS "secret"` over USB. Browsers then ask for it, with the user name `cyd`.
+
+- The password also protects the Wi-Fi setup page.
+- Clear it the same way, with an empty password.
+- TCP port 5025 and USB stay open either way.
+- If you forget the password, clear it over USB.
 
 ## Controlling it from a computer
 
