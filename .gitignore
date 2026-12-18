@@ -9,3 +9,4 @@ bench/runs/
 *.lst
 *.map
 avr-firmware/build/
+cyd-firmware/src/generated/

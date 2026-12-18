@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYD-DDS</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body data-theme="bench">
+<div id="app">
+  <div class="top">
+    <div class="bar">
+      <span class="brand">CYD<b>DDS</b></span>
+      <span class="conn bad" id="conn"><span class="dot"></span><span id="conntxt">connecting…</span></span>
+      <span class="tag nominal" id="caltag" title="Levels are computed from the circuit's design values until the pots are calibrated">NOMINAL</span>
+      <span class="grow"></span>
+      <span class="seg" id="theme"></span>
+      <button class="icon" id="gear" title="Settings" aria-label="Settings">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+    <div class="banner" id="banner"></div>
+  </div>
+
+  <section class="card out">
+    <div class="shead"><span class="lbl">Output</span><span class="hint" id="avrstate"></span></div>
+    <div class="fnrow" id="waves"></div>
+    <div class="readrow">
+      <div class="reading tnum edit" id="freq" title="Click to type a frequency">–<span class="unit">Hz</span></div>
+      <div class="side">
+        <div>Amplitude <b class="edit" id="vpp" title="Click to type">–</b> Vpp</div>
+        <div>Offset <b class="edit" id="offset" title="Click to type">–</b> V</div>
+        <div id="sweepnote"></div>
+      </div>
+    </div>
+    <div class="entry" id="entry" hidden>
+      <span class="lbl" id="entrylbl"></span>
+      <input type="text" id="entrybox" autocomplete="off" spellcheck="false">
+      <button class="btn go" id="entryok">Set</button>
+      <button class="btn" id="entrycancel">Cancel</button>
+      <span class="msg" id="entrymsg"></span>
+    </div>
+    <div class="ctlrow">
+      <button class="btn big" id="output">OUTPUT OFF</button>
+      <button class="btn" id="sync" title="Sync pulse on the HS pin (not with HS output)">SYNC</button>
+      <span class="sep"></span>
+      <span class="lbl">HS square</span>
+      <b class="edit tnum" id="hsfreq" title="Click to type">–</b>
+      <button class="btn" id="hs">HS OFF</button>
+    </div>
+  </section>
+
+  <section class="card wave">
+    <div class="shead">
+      <span class="lbl">Waveform</span>
+      <span class="hint" id="wavehint">the table the generator is playing</span>
+    </div>
+    <canvas id="preview" width="512" height="200"></canvas>
+    <div class="ctlrow">
+      <button class="btn" id="draw" title="Draw a user wave with the mouse or a finger">Draw</button>
+      <button class="btn" id="upload">Load CSV…</button>
+      <input type="file" id="csvfile" accept=".csv,.txt,text/csv,text/plain" hidden>
+      <button class="btn go" id="senduser" hidden>Send as user wave</button>
+      <button class="btn" id="canceluser" hidden>Cancel</button>
+      <span class="msg" id="usermsg"></span>
+    </div>
+  </section>
+
+  <section class="card lower">
+    <div class="sweep">
+      <div class="shead"><span class="lbl">Sweep</span><span class="seg" id="spacing"><span data-v="LIN">LIN</span><span data-v="LOG">LOG</span></span></div>
+      <div class="tiles3">
+        <div class="tile"><div class="lbl">Start</div><div class="v edit tnum" id="swstart">–</div></div>
+        <div class="tile"><div class="lbl">Stop</div><div class="v edit tnum" id="swstop">–</div></div>
+        <div class="tile"><div class="lbl">Time</div><div class="v edit tnum" id="swtime">–</div></div>
+      </div>
+      <button class="btn big" id="sweep">SWEEP OFF</button>
+    </div>
+    <div class="presets">
+      <div class="shead"><span class="lbl">Presets</span><span class="hint">click a slot to recall · Save stores the current settings</span></div>
+      <div class="slots" id="slots"></div>
+    </div>
+  </section>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer">
+  <div class="dhead"><h2>Settings</h2><button class="icon" id="closedrawer" aria-label="Close">✕</button></div>
+  <div class="dbody">
+    <div class="group">
+      <h3>Wi-Fi</h3>
+      <div class="row"><span>Status</span><span class="val" id="netstat">–</span></div>
+      <div class="row"><span>Address</span><span class="val" id="netip">–</span></div>
+      <div class="row"><span>Network</span><a class="btn" id="changenet" href="/setup.html">Change network</a></div>
+      <div class="row"><span>Page password</span>
+        <span><input type="password" id="pwbox" placeholder="new password" autocomplete="new-password" maxlength="63">
+        <button class="btn" id="pwset">Set</button><button class="btn" id="pwclear">Clear</button></span></div>
+      <div class="msg" id="pwmsg"></div>
+    </div>
+    <div class="group">
+      <h3>Display</h3>
+      <div class="row"><span>Touchscreen brightness</span><input type="range" id="bright" min="10" max="100" step="5"></div>
+    </div>
+    <div class="group">
+      <h3>Firmware</h3>
+      <div class="row"><span>CYD</span><span class="val" id="vercyd">–</span></div>
+      <div class="row"><span>Waveform chip (AVR)</span><span class="val" id="veravr">–</span></div>
+      <div class="row"><span>Updates</span><button class="btn" id="checkupd" disabled title="Arrives in phase 5b">Check now</button></div>
+    </div>
+    <div class="group">
+      <h3>Calibration</h3>
+      <div class="row"><span>Levels</span><span class="val" id="calstat">–</span></div>
+    </div>
+    <div class="group">
+      <h3>SCPI console</h3>
+      <div class="console" id="console"></div>
+      <div class="row"><input type="text" id="scpibox" placeholder="*IDN?" autocomplete="off" spellcheck="false"><button class="btn" id="scpisend">Send</button></div>
+    </div>
+  </div>
+</aside>
+<div class="toast" id="toast"></div>
+
+<script src="/js/tables.js"></script>
+<script src="/js/logic.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>
