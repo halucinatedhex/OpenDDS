@@ -44,8 +44,8 @@ line is held high for 50 ms. Otherwise it waits for the CYD. The DAC sits at mid
    make -C avr-firmware boot-flash CONFIRM=install-bootloader
    ```
 
-   From a release instead of the source: build from the release's tag:
-   the image is merged from the application and the bootloader (`build/full.hex`).
+   To install a particular release, check out its tag first. The written image is `build/full.hex`: the
+   application with its trailer, and the bootloader at 0x3800.
 4. `make -C avr-firmware readfuses` again: expect hfuse 0xC8.
 5. Unplug the USBasp, plug the CYD's link cable back in, and power-cycle the DDS board. The LCD shows
    `CYD-DDS v0.2`, and the CYD's Settings → VERSIONS shows AVR 0.2.
