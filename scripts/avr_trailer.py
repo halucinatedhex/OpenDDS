@@ -6,6 +6,7 @@ matches. Updates from the CYD write the trailer themselves; this is for the one-
 (make -C avr-firmware boot-flash).
 
     avr_trailer.py build/main.bin build/app-with-trailer.bin
+    avr_trailer.py --merge build/app-with-trailer.bin build/boot.bin build/full.bin   (the whole 16 KB flash)
 """
 import sys
 
@@ -32,8 +33,30 @@ def with_trailer(app: bytes) -> bytes:
     return bytes(out)
 
 
+FLASH = 16384
+BOOT_MAX = FLASH - APP_SIZE
+
+
+def merge(app_with_trailer: bytes, boot: bytes) -> bytes:
+    if len(app_with_trailer) != APP_SIZE:
+        raise ValueError("the application area must be %d bytes" % APP_SIZE)
+    if not 0 < len(boot) <= BOOT_MAX:
+        raise ValueError("the bootloader is %d bytes; it must be 1..%d" % (len(boot), BOOT_MAX))
+    return app_with_trailer + boot + b"\xff" * (BOOT_MAX - len(boot))
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if len(argv) == 4 and argv[0] == "--merge":
+        try:
+            out = merge(open(argv[1], "rb").read(), open(argv[2], "rb").read())
+        except ValueError as e:
+            print("avr_trailer: %s" % e, file=sys.stderr)
+            return 1
+        with open(argv[3], "wb") as f:
+            f.write(out)
+        print("%s: %d bytes" % (argv[3], len(out)))
+        return 0
     if len(argv) != 2:
         print(__doc__.strip().splitlines()[-1].strip(), file=sys.stderr)
         return 2

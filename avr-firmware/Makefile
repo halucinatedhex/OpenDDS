@@ -104,14 +104,17 @@ fuses:
 
 # The one bench visit (docs/install.md): one chip erase, the application with its trailer, the bootloader, then
 # hfuse 0xC8 (BOOTRST: start at the bootloader). Only with the owner at the bench.
-boot-flash: $(BUILD)/app-with-trailer.hex $(BUILD)/boot.hex
+# One 16 KB image (application with trailer, then the bootloader), written and verified in one pass.
+boot-flash: $(BUILD)/full.hex
 	@if [ "$(CONFIRM)" != "install-bootloader" ]; then \
 		echo "Writes the bootloader and hfuse 0xC8. Re-run with CONFIRM=install-bootloader, at the bench."; exit 1; fi
-	$(AVRDUDE) -e -D -U flash:w:$(BUILD)/app-with-trailer.hex:i -U flash:w:$(BUILD)/boot.hex:i -U hfuse:w:0xC8:m
+	$(AVRDUDE) -e -U flash:w:$<:i -U hfuse:w:0xC8:m
 
-$(BUILD)/app-with-trailer.hex: $(BUILD)/main.bin
-	python3 ../scripts/avr_trailer.py $< $(BUILD)/app-with-trailer.bin
-	$(OBJCOPY) -I binary -O ihex $(BUILD)/app-with-trailer.bin $@
+$(BUILD)/full.hex: $(BUILD)/main.bin $(BUILD)/boot.elf boot-size
+	python3 ../scripts/avr_trailer.py $(BUILD)/main.bin $(BUILD)/app-with-trailer.bin
+	$(OBJCOPY) -O binary -R .eeprom $(BUILD)/boot.elf $(BUILD)/boot.bin
+	python3 ../scripts/avr_trailer.py --merge $(BUILD)/app-with-trailer.bin $(BUILD)/boot.bin $(BUILD)/full.bin
+	$(OBJCOPY) -I binary -O ihex $(BUILD)/full.bin $@
 
 $(BUILD):
 	mkdir -p $(BUILD)
