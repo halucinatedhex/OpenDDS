@@ -7,6 +7,8 @@ import numpy as np
 
 from ddsmath import freq_to_inc, hs_settings, inc_to_freq
 
+# Screen centre for each probe point: the DAC node swings about -0.4..4.4 V, HS 0..5 V
+OFFSET = {"sine": -1.9, "hs": -2.5}
 POINTS = [float("%.4g" % f) for f in np.logspace(0, np.log10(250000), 40)]
 
 
@@ -35,7 +37,7 @@ def main():
             else:
                 expected = hs_settings(f)[2]
                 dds.set_hs(f)
-            vdiv, tdiv = scope.fit(ch, 5.0, expected, avg=1)
+            vdiv, tdiv = scope.fit(ch, 5.0, expected, offset=OFFSET[source], avg=1)
             time.sleep(max(1.5, 3 * 12 * tdiv))
             try:
                 measured = scope.measure("FREQ", ch)

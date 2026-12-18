@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import glob
 import os
 
 from runlog import RunLog
@@ -13,10 +14,16 @@ def ppm(measured: float, expected: float) -> float:
     return round((measured - expected) / expected * 1e6, 3)
 
 
+def default_port():
+    """The CYD's CH340 shows up as /dev/cu.usbserial-<n>; n changes with the USB socket."""
+    ports = sorted(glob.glob("/dev/cu.usbserial-*"))
+    return ports[0] if ports else None
+
+
 def parse_args(description: str):
     p = argparse.ArgumentParser(description=description)
     p.add_argument("--run", required=True, help="run name; an existing run resumes where it stopped")
-    p.add_argument("--port", default="/dev/cu.usbserial-210", help="CYD serial port")
+    p.add_argument("--port", default=default_port(), help="CYD serial port (default: first /dev/cu.usbserial-*)")
     p.add_argument("--scope", default=None, help="VISA resource (default: first Rigol found)")
     return p.parse_args()
 

@@ -16,3 +16,11 @@ def test_write_report(tmp_path):
     assert md.startswith("# Frequency")
     assert "- median offset: 12 ppm" in md
     assert "| key | hz |" in md and "| b | 2.0 |" in md
+
+
+def test_default_port_picks_the_usb_serial(monkeypatch):
+    import report
+    monkeypatch.setattr(report.glob, "glob", lambda pat: ["/dev/cu.usbserial-8320"])
+    assert report.default_port() == "/dev/cu.usbserial-8320"
+    monkeypatch.setattr(report.glob, "glob", lambda pat: [])
+    assert report.default_port() is None

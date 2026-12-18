@@ -56,7 +56,7 @@ def main():
             dds.wave(w)
             dds.set_freq(f)
             dds.run()
-            vdiv, tdiv = scope.fit(1, 5.0, f, avg=16)
+            vdiv, tdiv = scope.fit(1, 5.0, f, offset=-1.9, avg=16)   # DAC node: about -0.4..4.4 V
             time.sleep(max(2.0, 16 * 12 * tdiv * 1.5))
             v = scope.capture(1)
             err = shape_error(v, 12 * tdiv / 600, f, tables[w])

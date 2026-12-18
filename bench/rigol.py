@@ -147,6 +147,8 @@ class Rigol:
         self.write(":WAV:POIN:MODE NOR")
         self.write(":WAV:DATA? CHAN%d" % ch)
         raw = self.inst.read_raw()
+        # The DS1052E (fw 00.02.06) sends '#800000600' and then only 590 points: 600 bytes in all. The points
+        # are still 12*tdiv/600 apart (checked at the bench: 250 points per 1 ms period at 0.2 ms/div).
         if raw[:1] == b"#":
             n = int(raw[1:2])
             length = int(raw[2:2 + n])
