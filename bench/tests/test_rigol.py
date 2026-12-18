@@ -113,3 +113,11 @@ def test_numbers_are_sent_without_exponents():
     assert ":CHAN1:SCAL 0.01" in inst.writes
     assert ":CHAN1:OFFS -0.0001" in inst.writes
     assert not any("e-" in w or "e+" in w for w in inst.writes)
+
+
+def test_setup_restarts_averaging():
+    # switching to NORM and back empties the average, so no sweeps from the previous signal survive
+    inst = FakeInst()
+    scope(inst).setup(1, 1.0, 0.002, avg=16)
+    i = inst.writes.index(":ACQ:TYPE AVER")
+    assert ":ACQ:TYPE NORM" in inst.writes[:i]

@@ -57,7 +57,8 @@ def main():
             dds.set_freq(f)
             dds.run()
             vdiv, tdiv = scope.fit(1, 5.0, f, offset=-1.9, avg=16)   # DAC node: about -0.4..4.4 V
-            time.sleep(max(2.0, 16 * 12 * tdiv * 1.5))
+            # the DS1052E manages only a few averaged sweeps per second: allow 0.25 s per sweep plus the sweep time
+            time.sleep(max(6.0, 16 * (12 * tdiv + 0.25)))
             v = scope.capture(1)
             err = shape_error(v, 12 * tdiv / 600, f, tables[w])
             log.record(key, {"wave": WAVE_NAMES[w], "hz": f, "rms_pct": round(err * 100, 2),

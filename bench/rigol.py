@@ -131,11 +131,10 @@ class Rigol:
         self.write(":CHAN%d:SCAL %s" % (ch, num(vdiv)))
         self.write(":CHAN%d:OFFS %s" % (ch, num(offset)))
         self.write(":TIM:SCAL %s" % num(tdiv))
+        self.write(":ACQ:TYPE NORM")          # also empties any running average
         if avg > 1:
             self.write(":ACQ:TYPE AVER")
             self.write(":ACQ:AVER %d" % avg)
-        else:
-            self.write(":ACQ:TYPE NORM")
         self.write(":TRIG:EDGE:SOUR CHAN%d" % ch)
         self.write(":TRIG%50")
 
