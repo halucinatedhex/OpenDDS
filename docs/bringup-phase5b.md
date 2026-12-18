@@ -19,16 +19,15 @@ which the CYD's update and rollback checks don't need.
 
 ## Owner's check list
 
-1. **The GitHub repository** is `halucinatedhex/OpenDDS` (set in `cyd-firmware/platformio.ini`). Creating it,
-   pushing and the first tag are yours to do; until a release exists, Check now reports HTTP 404.
+1. **The GitHub repository** is `halucinatedhex/OpenDDS`, public, with release v0.5.0 (done 2026-12-18).
 2. **Install the AVR bootloader** with the USBasp ([install.md](install.md)): approval needed, as for any write
    to the ATmega16. Afterwards the LCD shows `CYD-DDS v0.2`.
 3. **Then an AVR update over USB:** `.venv/bin/python bench/avr_update.py`. It should end with `0,"No error"`
    and `DIAG:PING?` showing `1,0,2`. Pull the CYD's USB halfway through once: after it restarts, the CYD shows
    AVR 0.0, and running the script again finishes the job.
-4. **On a network with internet:** Check now reports that no release exists yet (HTTP 404). With a developer manifest
+4. **On a network with internet:** Check now on the CYD (now running 0.5.0) says it's up to date. With a developer manifest
    (developer guide, "Updates and releases"), Check now offers the update, and Install installs it and restarts.
-5. **A real release:** tag `v0.5.0`, then Check now on a CYD running `0.5.0-dev` offers 0.5.0.
+5. **The next release** (for example 0.5.1): Check now offers it, and Install downloads it over HTTPS and restarts.
 
 ## On the bench, 2026-12-18 morning (owner present)
 
@@ -39,4 +38,6 @@ which the CYD's update and rollback checks don't need.
 | AVR update over USB (`bench/avr_update.py`, owner-approved) | `0,"No error"`, "The waveform chip is updated.", AVR 0.2 afterwards, the instrument works. |
 | Heap after it | Largest block 45 KB (53 KB after a restart): short of what HTTPS needs. Fixed: the CYD now restarts 2 s after a successful AVR update; rerun: restarted, AVR 0.2, largest block 53 KB. |
 | Cut-off AVR update (ENTER_BOOT, then BOOT_ERASE through `DIAG:LINK?`) | BOOT_INFO went from valid (length 4296, CRC 0xE501) to invalid; the bootloader stayed; the CYD's automatic BOOT_RUN was refused and it showed AVR 0.0, also after its own restart. `bench/avr_update.py` then finished the job: AVR 0.2, output works, no errors. |
+| Repository and release | `halucinatedhex/OpenDDS` (public), CI green. Tag v0.5.0: the release workflow built and attached everything, manifest last. The manifest at `releases/latest/download/cyd-dds-release.json` lists three files; each downloaded file matches its size and SHA-256, and the CYD's parser accepts it (native test `test_real_release_manifest`). |
+| Released image on the CYD | The CI-built `cyd-update.bin` installed over USB: booted 0.5.0 in the other slot, VALID, AVR 0.2, heap 98 KB / 53 KB. |
 

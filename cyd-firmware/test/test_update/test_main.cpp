@@ -193,8 +193,29 @@ static void test_room() {
 	TEST_ASSERT_FALSE(url_tls("http://x/y"));
 }
 
+// the manifest of the real v0.5.0 release, as the release workflow wrote it
+static void test_real_release_manifest() {
+	const std::string json = "{\n \"format\": 1,\n \"version\": \"0.5.0\",\n \"tag\": \"v0.5.0\",\n \"date\": \"2026-12-18\",\n \"notes\": \"https://github.com/halucinatedhex/OpenDDS/releases/tag/v0.5.0\",\n \"avr_version\": \"0.2\",\n \"files\": [\n  {\n   \"name\": \"cyd-update.bin\",\n   \"size\": 1779264,\n   \"sha256\": \"20715f62da395a16f1b992c809eb974474dd1a910ffa2be29608fcb2b0b96220\",\n   \"part\": \"cyd\"\n  },\n  {\n   \"name\": \"avr-firmware.bin\",\n   \"size\": 4330,\n   \"sha256\": \"45a8ff0dc93d88b0103ad975472e1fcf70b06b55c6939b7aa4ce64adeee0a579\",\n   \"part\": \"avr\"\n  },\n  {\n   \"name\": \"cyd-full.bin\",\n   \"size\": 1844800,\n   \"sha256\": \"85ac2ae27e7fe8232f9537ed333c1eec0062e0132da7d2429b77fd787200885a\",\n   \"part\": \"cyd-full\"\n  }\n ]\n}\n";
+	upd::Manifest m;
+	std::string why;
+	TEST_ASSERT_TRUE_MESSAGE(upd::parse(json, &m, &why), why.c_str());
+	TEST_ASSERT_EQUAL_STRING("0.5.0", m.version.c_str());
+	TEST_ASSERT_EQUAL_STRING("v0.5.0", m.tag.c_str());
+	TEST_ASSERT_TRUE(m.cyd.ok && m.avr.ok);
+	TEST_ASSERT_EQUAL(1779264, m.cyd.size);
+	TEST_ASSERT_EQUAL(4330, m.avr.size);
+	upd::Offer o = upd::offer(m, "0.5.0-dev", "0.2");
+	TEST_ASSERT_TRUE(o.cyd);    // a dev build is offered its release
+	TEST_ASSERT_FALSE(o.avr);   // the AVR already runs 0.2
+	TEST_ASSERT_FALSE(upd::offer(m, "0.5.0", "0.2").cyd);
+	std::string url;
+	TEST_ASSERT_TRUE(upd::file_url("", "halucinatedhex/OpenDDS", m.tag, m.cyd.name, &url));
+	TEST_ASSERT_EQUAL_STRING("https://github.com/halucinatedhex/OpenDDS/releases/download/v0.5.0/cyd-update.bin", url.c_str());
+}
+
 int main() {
 	UNITY_BEGIN();
+	RUN_TEST(test_real_release_manifest);
 	RUN_TEST(test_sha256);
 	RUN_TEST(test_parse_good);
 	RUN_TEST(test_parse_refusals);
