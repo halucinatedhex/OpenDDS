@@ -53,6 +53,7 @@ void presets_build(lv_obj_t *page);
 void presets_refresh();
 void settings_build(lv_obj_t *page);
 void settings_refresh();
+void updates_progress(int pct);
 void calib_build(lv_obj_t *page);
 void calib_start();
 void calib_poll();

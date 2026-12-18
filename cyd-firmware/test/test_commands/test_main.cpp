@@ -239,6 +239,86 @@ static void test_web_support() {
 	TEST_ASSERT_EQUAL_STRING("-113,\"Undefined header\"", err().c_str());
 }
 
+static void test_update_commands() {
+	scpi::Parser q;
+	q.add("BOGUS:X", [](scpi::Ctx &) {});
+	UpdInfo none;
+	register_update_commands(q, none);
+	q.execute("SYST:UPD:CHEC");
+	TEST_ASSERT_EQUAL_STRING("-113,\"Undefined header\"", q.pop_error().c_str());
+
+	static int checks = 0, installs_cyd = 0, aborts = 0, reboots = 0, fails = 0;
+	static std::string url = "", last_sha, last_part;
+	static uint32_t last_size = 0;
+	static std::string data;
+	UpdInfo u;
+	u.check = [] { checks++; };
+	u.state = [] { return std::string("\"IDLE\",\"\""); };
+	u.latest = [] { return std::string("\"0.6.0\",\"0.2\",1,0"); };
+	u.install = [](const std::string &part) { if (part == "CYD") { installs_cyd++; return 0; } return -221; };
+	u.url_get = [] { return url; };
+	u.url_set = [](const std::string &v) { url = v; return 0; };
+	u.local_begin = [](uint32_t size, const std::string &sha, const std::string &part) {
+		last_size = size;
+		last_sha = sha;
+		last_part = part;
+		return 0;
+	};
+	u.local_data = [](const uint8_t *b, size_t n) { data.append((const char *)b, n); return 0; };
+	u.local_end = [] { return 0; };
+	u.local_abort = [] { aborts++; };
+	u.reboot = [] { reboots++; };
+	u.ota_diag = [] { return std::string("ota_0,VALID,-1"); };
+	u.fail_next = [] { fails++; };
+	scpi::Parser r;
+	register_update_commands(r, u);
+	r.execute("SYST:UPD:CHEC");
+	TEST_ASSERT_EQUAL(1, checks);
+	TEST_ASSERT_EQUAL_STRING("\"IDLE\",\"\"", r.execute("SYSTEM:UPDATE:STATE?").c_str());
+	TEST_ASSERT_EQUAL_STRING("\"0.6.0\",\"0.2\",1,0", r.execute("SYST:UPD:LAT?").c_str());
+	r.execute("SYST:UPD:INST CYD");
+	TEST_ASSERT_EQUAL(1, installs_cyd);
+	r.execute("SYST:UPD:INST AVR");
+	TEST_ASSERT_EQUAL_STRING("-221,\"Settings conflict\"", r.pop_error().c_str());
+	r.execute("SYST:UPD:INST BOTH");
+	TEST_ASSERT_EQUAL_STRING("-224,\"Illegal parameter value\"", r.pop_error().c_str());
+	r.execute("SYST:UPD:URL \"http://192.168.1.2:8000/m.json\"");
+	TEST_ASSERT_EQUAL_STRING("\"http://192.168.1.2:8000/m.json\"", r.execute("SYST:UPD:URL?").c_str());
+	r.execute("SYST:UPD:URL \"ftp://x/y\"");
+	TEST_ASSERT_EQUAL_STRING("-224,\"Illegal parameter value\"", r.pop_error().c_str());
+	r.execute("SYST:UPD:URL \"\"");
+	TEST_ASSERT_EQUAL_STRING("\"\"", r.execute("SYST:UPD:URL?").c_str());
+	r.execute("SYST:UPD:LOC:BEG 1234,\"" + std::string(64, 'a') + "\"");
+	TEST_ASSERT_EQUAL(1234, last_size);
+	TEST_ASSERT_EQUAL(64, last_sha.size());
+	TEST_ASSERT_EQUAL_STRING("CYD", last_part.c_str());   // the default target
+	r.execute("SYST:UPD:LOC:BEG 1234,\"abc\"");
+	TEST_ASSERT_EQUAL_STRING("-224,\"Illegal parameter value\"", r.pop_error().c_str());
+	r.execute("SYST:UPD:LOC:BEG 4000,\"" + std::string(64, 'b') + "\",AVR");
+	TEST_ASSERT_EQUAL_STRING("AVR", last_part.c_str());
+	TEST_ASSERT_EQUAL(4000, last_size);
+	r.execute("SYST:UPD:LOC:BEG 14273,\"" + std::string(64, 'b') + "\",AVR");   // over the AVR's app area
+	TEST_ASSERT_EQUAL_STRING("-224,\"Illegal parameter value\"", r.pop_error().c_str());
+	r.execute("SYST:UPD:LOC:BEG 100,\"" + std::string(64, 'b') + "\",BOTH");
+	TEST_ASSERT_EQUAL_STRING("-224,\"Illegal parameter value\"", r.pop_error().c_str());
+	r.execute("SYST:UPD:LOC:BEG 100,\"" + std::string(64, 'b') + "\",AVR,1");
+	TEST_ASSERT_EQUAL_STRING("-108,\"Parameter not allowed\"", r.pop_error().c_str());
+	r.execute(std::string("SYST:UPD:LOC:DATA #13a\x00" "c", 24));
+	TEST_ASSERT_EQUAL(3, data.size());
+	TEST_ASSERT_EQUAL(0, data[1]);
+	r.execute("SYST:UPD:LOC:DATA 12");
+	TEST_ASSERT_EQUAL_STRING("-104,\"Data type error\"", r.pop_error().c_str());
+	r.execute("SYST:UPD:LOC:END");
+	r.execute("SYST:UPD:LOC:ABOR");
+	TEST_ASSERT_EQUAL(1, aborts);
+	r.execute("SYST:REB");
+	TEST_ASSERT_EQUAL(1, reboots);
+	TEST_ASSERT_EQUAL_STRING("ota_0,VALID,-1", r.execute("DIAG:OTA?").c_str());
+	r.execute("DIAG:OTA:FAILNEXT");
+	TEST_ASSERT_EQUAL(1, fails);
+	TEST_ASSERT_EQUAL(0, r.error_count());
+}
+
 int main() {
 	UNITY_BEGIN();
 	RUN_TEST(test_identity_and_commons);
@@ -251,5 +331,6 @@ int main() {
 	RUN_TEST(test_diag);
 	RUN_TEST(test_display);
 	RUN_TEST(test_web_support);
+	RUN_TEST(test_update_commands);
 	return UNITY_END();
 }

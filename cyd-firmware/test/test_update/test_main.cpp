@@ -181,6 +181,18 @@ static void test_download() {
 	TEST_ASSERT_TRUE(why.find("SHA-256") != std::string::npos);
 }
 
+static void test_room() {
+	std::string why;
+	// plain http needs only the buffer; https also needs TLS's records in one block
+	TEST_ASSERT_TRUE(room(false, 6000, 4096, &why));
+	TEST_ASSERT_FALSE(room(false, 3000, 4096, &why));
+	TEST_ASSERT_TRUE(room(true, TLS_NEED + 4096, 4096, &why));
+	TEST_ASSERT_FALSE(room(true, TLS_NEED - 1, 4096, &why));
+	TEST_ASSERT_TRUE(why.find("memory") != std::string::npos);
+	TEST_ASSERT_TRUE(url_tls("https://x/y"));
+	TEST_ASSERT_FALSE(url_tls("http://x/y"));
+}
+
 int main() {
 	UNITY_BEGIN();
 	RUN_TEST(test_sha256);
@@ -191,5 +203,6 @@ int main() {
 	RUN_TEST(test_urls);
 	RUN_TEST(test_offer);
 	RUN_TEST(test_download);
+	RUN_TEST(test_room);
 	return UNITY_END();
 }

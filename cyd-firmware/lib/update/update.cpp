@@ -279,6 +279,17 @@ Offer offer(const Manifest &m, const std::string &cyd_ver, const std::string &av
 	return o;
 }
 
+bool room(bool tls, size_t largest_block, size_t buf, std::string *why) {
+	size_t need = tls ? TLS_NEED + buf : buf;
+	if (largest_block >= need) return true;
+	*why = "Not enough free memory in one piece for " + std::string(tls ? "HTTPS" : "the download") + " (" +
+	       std::to_string(largest_block / 1024) + " KB, needs " + std::to_string(need / 1024) +
+	       " KB). Restart the CYD and check again before doing anything else.";
+	return false;
+}
+
+bool url_tls(const std::string &url) { return url.compare(0, 8, "https://") == 0; }
+
 void Download::begin(const File &f) {
 	size_ = f.size;
 	got_ = 0;

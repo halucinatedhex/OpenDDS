@@ -118,6 +118,7 @@ body[data-theme=synth] .drawer { background: #14061f; }
 .row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; gap: 12px; }
 .row .val { color: var(--muted); font-family: var(--mono); font-size: 12.5px; text-align: right; overflow-wrap: anywhere; }
 .row input[type=password] { width: 130px; }
+.row #devurl { width: 170px; }
 .row #scpibox { flex: 1; }
 input[type=range] { accent-color: var(--accent); width: 150px; }
 .console { font-family: var(--mono); font-size: 12px; background: var(--card2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; height: 170px; overflow: auto; white-space: pre-wrap; color: var(--text2); }

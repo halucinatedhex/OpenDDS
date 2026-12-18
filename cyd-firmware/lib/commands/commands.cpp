@@ -1,4 +1,5 @@
 #include "commands.h"
+#include "update.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -346,4 +347,60 @@ void register_commands(scpi::Parser &p, Instrument &inst, LinkFn link, Pots &pot
 	p.add("DIAGnostic:LINKABORT", command_only([sys](Ctx &c) {
 		if (!sys.link_abort || !sys.link_abort()) c.err = -240;
 	}));
+}
+
+void register_update_commands(scpi::Parser &p, const UpdInfo &u) {
+	// a command whose hook isn't there doesn't exist
+	auto have = [](Ctx &c, bool h) {
+		if (!h) c.err = -113;
+		return h;
+	};
+	p.add("SYSTem:UPDate:CHECk", command_only([u, have](Ctx &c) { if (have(c, (bool)u.check)) u.check(); }));
+	p.add("SYSTem:UPDate:STATe", query_only([u, have](Ctx &c) { if (have(c, (bool)u.state)) c.out = u.state(); }));
+	p.add("SYSTem:UPDate:LATest", query_only([u, have](Ctx &c) { if (have(c, (bool)u.latest)) c.out = u.latest(); }));
+	p.add("SYSTem:UPDate:INSTall", command_only([u, have](Ctx &c) {
+		if (!have(c, (bool)u.install) || !one_param(c)) return;
+		if (c.params[0].kind != Param::WORD) { c.err = -104; return; }
+		const std::string &w = c.params[0].text;
+		if (w != "CYD" && w != "AVR") { c.err = -224; return; }
+		set_err(c, u.install(w));
+	}));
+	p.add("SYSTem:UPDate:URL", [u, have](Ctx &c) {
+		if (!have(c, u.url_get && u.url_set)) return;
+		if (c.query) { c.out = "\"" + u.url_get() + "\""; return; }
+		if (!one_param(c)) return;
+		if (c.params[0].kind != Param::STR) { c.err = -104; return; }
+		if (!upd::url_ok(c.params[0].text)) { c.err = -224; return; }
+		set_err(c, u.url_set(c.params[0].text));
+	});
+	p.add("SYSTem:UPDate:LOCal:BEGin", command_only([u, have](Ctx &c) {
+		if (!have(c, (bool)u.local_begin)) return;
+		if (c.params.size() < 2) { c.err = -109; return; }
+		if (c.params.size() > 3) { c.err = -108; return; }
+		if (c.params[0].kind != Param::NUM || c.params[1].kind != Param::STR) { c.err = -104; return; }
+		std::string part = "CYD";
+		if (c.params.size() == 3) {
+			if (c.params[2].kind != Param::WORD) { c.err = -104; return; }
+			part = c.params[2].text;
+			if (part != "CYD" && part != "AVR") { c.err = -224; return; }
+		}
+		double n = c.params[0].num, max = part == "AVR" ? upd::AVR_MAX : upd::CYD_MAX;
+		std::string sha = c.params[1].text;
+		for (auto &ch : sha) ch = (char)tolower((unsigned char)ch);
+		bool hex = sha.size() == 64;
+		for (char ch : sha) hex &= (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f');
+		if (n < 1 || n > max || n != (double)(uint32_t)n || !hex) { c.err = -224; return; }
+		set_err(c, u.local_begin((uint32_t)n, sha, part));
+	}));
+	p.add("SYSTem:UPDate:LOCal:DATA", command_only([u, have](Ctx &c) {
+		if (!have(c, (bool)u.local_data) || !one_param(c)) return;
+		if (c.params[0].kind != Param::BLOCK) { c.err = -104; return; }
+		const std::string &b = c.params[0].text;
+		set_err(c, u.local_data((const uint8_t *)b.data(), b.size()));
+	}));
+	p.add("SYSTem:UPDate:LOCal:END", command_only([u, have](Ctx &c) { if (have(c, (bool)u.local_end)) set_err(c, u.local_end()); }));
+	p.add("SYSTem:UPDate:LOCal:ABORt", command_only([u, have](Ctx &c) { if (have(c, (bool)u.local_abort)) u.local_abort(); }));
+	p.add("SYSTem:REBoot", command_only([u, have](Ctx &c) { if (have(c, (bool)u.reboot)) u.reboot(); }));
+	p.add("DIAGnostic:OTA", query_only([u, have](Ctx &c) { if (have(c, (bool)u.ota_diag)) c.out = u.ota_diag(); }));
+	p.add("DIAGnostic:OTA:FAILNEXT", command_only([u, have](Ctx &c) { if (have(c, (bool)u.fail_next)) u.fail_next(); }));
 }

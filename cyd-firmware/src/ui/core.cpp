@@ -3,6 +3,7 @@
 #include "../display.h"
 #include "../net.h"
 #include "../ui_settings.h"
+#include "../updater.h"
 #include "ui.h"
 #include "ui_internal.h"
 
@@ -273,6 +274,22 @@ void ui_set_avr(bool ok, const std::string &version) {
 	avr_ok = ok;
 	if (ok) avr_version = version;
 	home_status();
+}
+
+void ui_update_changed() {
+	using namespace ui;
+	display_touch_enable(current != CALIB && updater_phase() != "INSTALLING");
+	if (current == SETTINGS) settings_refresh();
+	if (updater_phase() == "FAILED") ui_toast(updater_words(), true);
+	else if (updater_phase() == "UPTODATE" || updater_phase() == "AVAILABLE" || updater_phase() == "DONE")
+		ui_toast(updater_words(), false);
+}
+
+void ui_update_progress(int pct) {
+	using namespace ui;
+	display_touch_enable(false);   // nothing may run the instrument while the install holds the loop
+	if (current == SETTINGS) updates_progress(pct);
+	lv_timer_handler();
 }
 
 void ui_toast(const std::string &text, bool error) {

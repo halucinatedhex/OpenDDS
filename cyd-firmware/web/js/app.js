@@ -324,8 +324,55 @@
     });
   }
 
+  // ---------- updates ----------
+  var updTimer = null;
+  function pollUpdate() {
+    send("SYST:UPD:STAT?", function (r, e) {
+      if (e) return;
+      var m = /^"([A-Z]*)","(.*)"$/.exec(r) || [];
+      var phase = m[1] || "", words = m[2] || "";
+      $("updwords").textContent = words || "Checks GitHub for a newer release, only when you ask.";
+      $("checkupd").disabled = phase === "CHECKING" || phase === "INSTALLING";
+      var busy = phase === "CHECKING" || phase === "INSTALLING";
+      if (phase === "AVAILABLE" || phase === "UPTODATE") {
+        send("SYST:UPD:LAT?", function (r2, e2) {
+          if (e2) return;
+          var p = r2.split(",");
+          var cyd = p[2] === "1", avr = p[3] === "1";
+          $("updoffer").hidden = !(cyd || avr);
+          $("instcyd").hidden = !cyd;
+          $("instavr").hidden = cyd || !avr;   // the CYD first, then the AVR
+          $("instcyd").textContent = "Update to " + p[0].replace(/"/g, "");
+          $("updofferwords").textContent = cyd ? "The CYD restarts into the new version." : "Updates the waveform chip.";
+        });
+      } else {
+        $("updoffer").hidden = true;
+      }
+      clearTimeout(updTimer);
+      if (busy) updTimer = setTimeout(pollUpdate, 1000);
+    });
+  }
+
+  function installPart(part) {
+    $("updmsg").textContent = "Installing… the page reconnects when the CYD restarts.";
+    $("updmsg").className = "msg";
+    var cb = function (r, e, m) {
+      if (e) { $("updmsg").textContent = m; $("updmsg").className = "msg bad"; }
+      pollUpdate();
+    };
+    cb.quiet = true;
+    send("SYST:UPD:INST " + part, cb);
+    setTimeout(pollUpdate, 500);
+  }
+
   // ---------- drawer, console, password ----------
-  function drawer(openIt) { document.body.className = openIt ? "open" : ""; }
+  function drawer(openIt) {
+    document.body.className = openIt ? "open" : "";
+    if (openIt && connected) {
+      pollUpdate();
+      send("SYST:UPD:URL?", function (r, e) { if (!e) $("devurl").value = r.replace(/^"|"$/g, ""); });
+    }
+  }
 
   function consoleLine(text, cls) {
     var c = $("console"), d = document.createElement("div");
@@ -448,6 +495,21 @@
     });
     $("pwclear").addEventListener("click", function () { setPassword(""); });
     $("bright").addEventListener("change", function () { send("DISP:BRIG " + $("bright").value); });
+    $("checkupd").addEventListener("click", function () {
+      $("updmsg").textContent = "";
+      send("SYST:UPD:CHEC");
+      setTimeout(pollUpdate, 300);
+    });
+    $("instcyd").addEventListener("click", function () { installPart("CYD"); });
+    $("instavr").addEventListener("click", function () { installPart("AVR"); });
+    $("devurlset").addEventListener("click", function () {
+      var cb = function (r, e, m) {
+        $("updmsg").className = "msg" + (e ? " bad" : "");
+        $("updmsg").textContent = e ? "Not a usable URL (http:// or https://, no spaces or quotes)." : "Saved. Check now uses it.";
+      };
+      cb.quiet = true;
+      send("SYST:UPD:URL " + DDS.scpiString($("devurl").value.trim()), cb);
+    });
   }
 
   document.addEventListener("DOMContentLoaded", function () {

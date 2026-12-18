@@ -54,6 +54,12 @@ struct Offer {
 Offer offer(const Manifest &m, const std::string &cyd_ver, const std::string &avr_ver);
 
 // A file on its way down: never more than the manifest's size; good only if size and SHA-256 both match.
+// Is there memory to start a check or a download? mbedTLS's two 16 KB record buffers come from one block each
+// and its handshake needs more beside them; a fragmented heap can have plenty free and still no such block.
+constexpr size_t TLS_NEED = 40 * 1024;   // the largest free block an HTTPS session needs (bench: CYD, core 3.x)
+bool room(bool tls, size_t largest_block, size_t buf, std::string *why);
+bool url_tls(const std::string &url);
+
 class Download {
 public:
 	void begin(const File &f);

@@ -3,6 +3,7 @@
 #include "../display.h"
 #include "../net.h"
 #include "../ui_settings.h"
+#include "../updater.h"
 #include "format.h"
 #include "ui.h"
 #include "ui_internal.h"
@@ -125,7 +126,7 @@ void presets_refresh() {
 }
 
 // ---------------- settings ----------------
-static lv_obj_t *wifi_txt, *theme_btn_lbl, *bright_slider, *ver_txt;
+static lv_obj_t *wifi_txt, *theme_btn_lbl, *bright_slider, *ver_txt, *upd_txt, *upd_btn, *upd_btn_lbl;
 
 static lv_obj_t *settings_row(lv_obj_t *page, int i, const char *name) {
 	lv_obj_t *row = box(page, 4, 33 + i * 34, 312, 31, &S.card);
@@ -176,10 +177,43 @@ void settings_build(lv_obj_t *page) {
 	lv_obj_align(ver_txt, LV_ALIGN_LEFT_MID, 90, 0);
 
 	lv_obj_t *r5 = settings_row(page, 5, "UPDATES");
-	lv_obj_t *up = button(r5, 206, 1, 100, 25, "Check now", &lv_font_montserrat_12);
-	lv_obj_add_state(up, LV_STATE_DISABLED);
-	lv_obj_t *note = label(r5, "coming in 5b", &S.muted, &lv_font_montserrat_12);
-	lv_obj_align(note, LV_ALIGN_LEFT_MID, 90, 0);
+	upd_btn = button(r5, 206, 1, 100, 25, nullptr, nullptr);
+	upd_btn_lbl = label(upd_btn, "Check now", nullptr, &lv_font_montserrat_12);
+	lv_obj_center(upd_btn_lbl);
+	on_click(upd_btn, [] {
+		// one button: Check now, or Install what the last check offered (the CYD first, then the AVR)
+		if (updater_phase() == "AVAILABLE" && updater_offer_cyd()) updater_install("CYD");
+		else if (updater_phase() == "AVAILABLE" && updater_offer_avr()) updater_install("AVR");
+		else updater_check();
+	});
+	upd_txt = label(r5, "", &S.text, &lv_font_montserrat_12);
+	lv_obj_set_width(upd_txt, 112);
+	lv_label_set_long_mode(upd_txt, LV_LABEL_LONG_CLIP);
+	lv_obj_align(upd_txt, LV_ALIGN_LEFT_MID, 90, 0);
+}
+
+static void updates_refresh() {
+	if (!upd_txt) return;
+	std::string ph = updater_phase(), t, b = "Check now";
+	if (ph == "CHECKING") t = "Checking...";
+	else if (ph == "UPTODATE") t = "Up to date";
+	else if (ph == "AVAILABLE") {
+		t = updater_offer_cyd() ? updater_latest_version() + " available" : "AVR " + updater_latest_avr() + " ready";
+		b = updater_offer_cyd() ? "Install" : "Install AVR";
+	} else if (ph == "INSTALLING") t = "Installing...";
+	else if (ph == "FAILED") t = "Failed";
+	else if (ph == "DONE") t = "Restarting...";
+	lv_label_set_text(upd_txt, t.c_str());
+	lv_label_set_text(upd_btn_lbl, b.c_str());
+	if (ph == "CHECKING" || ph == "INSTALLING" || ph == "DONE") lv_obj_add_state(upd_btn, LV_STATE_DISABLED);
+	else lv_obj_remove_state(upd_btn, LV_STATE_DISABLED);
+}
+
+void updates_progress(int pct) {
+	if (!upd_txt) return;
+	char b[24];
+	snprintf(b, sizeof b, "Installing %d%%", pct);
+	lv_label_set_text(upd_txt, b);
 }
 
 void settings_refresh() {
@@ -191,6 +225,7 @@ void settings_refresh() {
 		lv_slider_set_value(bright_slider, settings_brightness(), LV_ANIM_OFF);
 	std::string v = "CYD " CYD_VERSION "   AVR " + (avr_ok ? avr_version : std::string("not answering"));
 	lv_label_set_text(ver_txt, v.c_str());
+	updates_refresh();
 }
 
 }  // namespace ui

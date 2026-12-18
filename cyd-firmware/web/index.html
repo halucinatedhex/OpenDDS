@@ -105,7 +105,15 @@
       <h3>Firmware</h3>
       <div class="row"><span>CYD</span><span class="val" id="vercyd">–</span></div>
       <div class="row"><span>Waveform chip (AVR)</span><span class="val" id="veravr">–</span></div>
-      <div class="row"><span>Updates</span><button class="btn" id="checkupd" disabled title="Arrives in phase 5b">Check now</button></div>
+    </div>
+    <div class="group">
+      <h3>Updates</h3>
+      <div class="row"><span id="updwords">Checks GitHub for a newer release, only when you ask.</span><button class="btn" id="checkupd">Check now</button></div>
+      <div class="row" id="updoffer" hidden><span id="updofferwords"></span>
+        <span><button class="btn go" id="instcyd" hidden>Update</button><button class="btn go" id="instavr" hidden>Update AVR</button></span></div>
+      <div class="row"><span>Developer manifest URL</span>
+        <span><input type="text" id="devurl" placeholder="default: GitHub releases" spellcheck="false"><button class="btn" id="devurlset">Set</button></span></div>
+      <div class="msg" id="updmsg"></div>
     </div>
     <div class="group">
       <h3>Calibration</h3>

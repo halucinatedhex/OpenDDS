@@ -21,6 +21,7 @@ const char *error_text(int code) {
 	case -109: return "Missing parameter";
 	case -113: return "Undefined header";
 	case -131: return "Invalid suffix";
+	case -221: return "Settings conflict";
 	case -222: return "Data out of range";
 	case -224: return "Illegal parameter value";
 	case -240: return "Hardware error";

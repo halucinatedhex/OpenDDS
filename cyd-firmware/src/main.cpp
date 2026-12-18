@@ -7,6 +7,7 @@
 #include "display.h"
 #include "instrument.h"
 #include "lineio.h"
+#include "avrupd.h"
 #include "link.h"
 #include "net.h"
 #include "pots.h"
@@ -17,6 +18,7 @@
 #include "ui/ui.h"
 #include "ui_settings.h"
 #include "version.h"
+#include "updater.h"
 #include "webui.h"
 
 static Pots pots(link_transact);
@@ -30,8 +32,14 @@ static std::string avr_version;   // "" while the AVR isn't answering
 static void ping() {
 	proto::Reply r;
 	bool ok = link_transact(proto::CMD_PING, nullptr, 0, &r) == proto::LINK_OK && r.status == proto::ST_OK && r.len == 3;
+	if (ok && r.payload[1] == 0 && r.payload[2] == 0) {
+		// 0.0 is the AVR bootloader, waiting: start the application if it's valid (BOOT_RUN refuses otherwise)
+		proto::Reply rr;
+		link_transact(avrupd::CMD_BOOT_RUN, nullptr, 0, &rr);
+	}
 	std::string v = ok ? std::to_string(r.payload[1]) + "." + std::to_string(r.payload[2]) : std::string();
 	ui_set_avr(ok, v);
+	updater_health(HEALTH_AVR);   // the link ran (answered, or reported the AVR absent)
 	if (v != avr_version) {
 		avr_version = v;
 		webui_info_changed();
@@ -114,12 +122,28 @@ void setup() {
 		return 0;
 	};
 	register_commands(parser, inst, link_transact, pots, net, sys);
+	UpdaterEnv uenv;
+	uenv.avr_version = [] { return avr_version; };
+	uenv.changed = [] {
+		ui_update_changed();
+		webui_info_changed();
+	};
+	uenv.progress = ui_update_progress;
+	uenv.link = link_transact;
+	uenv.avr_restarted = [] {
+		inst.set_output(false);   // the AVR comes back stopped
+		ping();
+	};
+	updater_begin(uenv);
+	register_update_commands(parser, updater_hooks());
 	register_device_commands();
 	ui_begin(inst);
+	updater_health(HEALTH_UI);
 	WebInfoFn wfn;
 	wfn.avr = [] { return avr_version; };
 	wfn.theme = [] { return std::string(THEMES[settings_theme()].name); };
 	webui_begin(parser, inst, wfn);
+	updater_health(HEALTH_WEB);
 	inst.on_change = [] {
 		ui_refresh();
 		webui_state_changed();
@@ -153,4 +177,5 @@ void loop() {
 	}
 	ui_tick(millis());
 	display_poll();
+	updater_tick(millis());
 }

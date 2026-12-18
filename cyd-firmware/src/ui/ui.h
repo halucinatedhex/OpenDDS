@@ -11,3 +11,5 @@ void ui_set_theme(int index);          // rebuilds the screens (closes any keypa
 void ui_set_avr(bool ok, const std::string &version);
 void ui_calibration_cancel();          // leave the calibration screen (DIAG:TOUCHCAL DEFAULT)
 void ui_toast(const std::string &text, bool error);
+void ui_update_changed();              // the updater's phase changed (Settings row; a failure shows as a toast)
+void ui_update_progress(int pct);      // during a blocking install: redraw only, touch off
