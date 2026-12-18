@@ -20,11 +20,14 @@ def default_port():
     return ports[0] if ports else None
 
 
-def parse_args(description: str):
+def parse_args(description: str, extra=None):
+    """extra(parser) may add script-specific arguments."""
     p = argparse.ArgumentParser(description=description)
     p.add_argument("--run", required=True, help="run name; an existing run resumes where it stopped")
     p.add_argument("--port", default=default_port(), help="CYD serial port (default: first /dev/cu.usbserial-*)")
     p.add_argument("--scope", default=None, help="VISA resource (default: first Rigol found)")
+    if extra:
+        extra(p)
     return p.parse_args()
 
 

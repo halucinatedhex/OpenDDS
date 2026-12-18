@@ -1,11 +1,20 @@
-"""Client for the CYD's USB serial text protocol (phase 1 pass-through firmware)."""
+"""Client for the CYD's SCPI interface over USB serial (phase 3 firmware).
 
+The raw helpers (set_freq, wave, run, stop...) send link frames through DIAG:LINK?, exactly as the phase 1 tools
+did, so the phase 1 scripts keep testing the link itself. scpi() sends instrument-level commands.
+"""
+
+import re
 import time
 
 from ddsmath import freq_to_inc, hs_settings
 
 CMD_PING, CMD_SET_INC, CMD_SEL_WAVE, CMD_LOAD_TABLE, CMD_RUN = 0x01, 0x02, 0x03, 0x04, 0x05
 CMD_STOP, CMD_SET_DAC, CMD_SET_HS, CMD_LCD, CMD_STATUS = 0x06, 0x07, 0x08, 0x09, 0x0A
+
+# After each command line the client sends "*OPC?;:SYST:ERR?". A failing line is cut short (its own queries never
+# answer), so that second line's reply ("1;<code>,\"text\"") is what marks the end of the exchange.
+_END = re.compile(r'^1;(-?\d+),"(.*)"$')
 
 
 class LinkError(Exception):
@@ -15,8 +24,8 @@ class LinkError(Exception):
 def _open_serial(port):
     import serial
 
-    s = serial.Serial(port, 115200, timeout=2)
-    time.sleep(2.5)            # opening the port resets the ESP32; let it boot and ping the AVR
+    s = serial.Serial(port, 115200, timeout=3)
+    time.sleep(4)              # opening the port resets the ESP32; it homes the pots and starts Wi-Fi
     s.reset_input_buffer()
     return s
 
@@ -24,25 +33,34 @@ def _open_serial(port):
 class DDS:
     def __init__(self, port: str, serial_factory=None):
         self.ser = (serial_factory or _open_serial)(port)
+        self.scpi("*CLS")
 
-    def _cmd(self, line: str) -> str:
-        self.ser.write((line + "\n").encode())
-        reply = self.ser.readline().decode(errors="replace").strip()
-        if not reply:
-            raise LinkError("no answer from the CYD to %r" % line)
-        if reply.startswith("ERR"):
-            raise LinkError("%s -> %s" % (line, reply))
-        return reply
+    def scpi(self, line: str) -> str:
+        """Send one SCPI line; return its reply ('' if none). Raises LinkError on an SCPI error or silence."""
+        self.ser.write((line + "\n*OPC?;:SYST:ERR?\n").encode())
+        reply = []
+        while True:
+            got = self.ser.readline().decode(errors="replace").strip()
+            if not got:
+                raise LinkError("no answer from the CYD to %r" % line)
+            m = _END.match(got)
+            if m:
+                break
+            reply.append(got)
+        if m.group(1) != "0":
+            raise LinkError("%s -> %s,%s" % (line, m.group(1), m.group(2)))
+        return "\n".join(reply)
 
     def ping(self) -> str:
-        return self._cmd("PING")
+        """'<proto>,<fw major>,<fw minor>' from the ATmega16."""
+        return self.scpi("DIAG:PING?")
 
     def link(self, cmd: int, payload: bytes = b"") -> tuple:
-        reply = self._cmd("LINK " + bytes([cmd]).hex().upper() + payload.hex().upper())
-        parts = reply.split()
-        if len(parts) != 3 or parts[0] != "OK":
+        reply = self.scpi('DIAG:LINK? "' + bytes([cmd]).hex().upper() + payload.hex().upper() + '"')
+        parts = reply.split(",")
+        if len(parts) != 2:
             raise LinkError("unexpected reply %r" % reply)
-        return int(parts[1], 16), b"" if parts[2] == "-" else bytes.fromhex(parts[2])
+        return int(parts[0], 16), b"" if parts[1] == "-" else bytes.fromhex(parts[1])
 
     def _ok(self, cmd: int, payload: bytes = b"") -> bytes:
         status, data = self.link(cmd, payload)
@@ -90,15 +108,15 @@ class DDS:
         }
 
     def pot(self, which: str, pos: int):
-        self._cmd("POT %s %d" % (which, pos))
+        self.scpi("DIAG:POT %s,%d" % (which, pos))
 
     def pothome(self):
-        self._cmd("POTHOME")
+        self.scpi("DIAG:POTHOME")
 
     def abort_test(self):
         """Start a frame and abandon it mid-way (tests the AVR's timeout recovery)."""
-        self._cmd("LINKABORT")
+        self.scpi("DIAG:LINKABORT")
 
     def info(self) -> int:
         """The CYD's count of failed link attempts since it booted."""
-        return int(self._cmd("INFO").split()[-1])
+        return int(self.scpi("DIAG:INFO?"))

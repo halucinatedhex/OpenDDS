@@ -41,13 +41,13 @@ def main():
     from dds import DDS, LinkError
     from report import open_run, parse_args, write_report
 
-    args = parse_args(__doc__)
+    args = parse_args(__doc__, lambda p: p.add_argument("--cycles", type=int, default=CYCLES))
     run_dir, log = open_run(args.run)
     dds = DDS(args.port)
     dds.wave(0)
     last_errors = dds.info()
     t0 = time.time()
-    for i in range(CYCLES):
+    for i in range(args.cycles):
         key = "c%05d" % i
         if log.done(key):
             continue
