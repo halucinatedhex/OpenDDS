@@ -1,0 +1,119 @@
+# CYD-DDS SCPI reference
+
+CYD-DDS accepts SCPI commands over USB serial and over the network. Every transport reaches the same instrument
+and shares one error queue.
+
+## Connecting
+
+| Transport | Details |
+|---|---|
+| USB serial | 115200 baud, 8N1. End each line with LF (CR LF also works). Opening the port restarts the CYD; wait about 4 s. |
+| TCP | Port 5025, raw socket, up to 2 clients at once. Telnet works too: its option bytes are ignored. |
+| Name | `cyd-dds.local` (mDNS), service `_scpi-raw._tcp`. `SYST:COMM:LAN:IP?` returns the address, which is also on the screen. |
+
+```sh
+printf '*IDN?\n' | nc cyd-dds.local 5025
+```
+
+```python
+import socket
+s = socket.create_connection(("cyd-dds.local", 5025))
+s.sendall(b"FREQ 1kHz;FUNC SIN;VOLT 2;OUTP ON;*OPC?\n")
+print(s.makefile().readline())   # "1"
+```
+
+The bench client `bench/dds.py` wraps the USB transport: `DDS(port).scpi("FREQ?")`. It raises an exception if
+the command fails.
+
+## Syntax
+
+- **Headers** are case-insensitive. Each keyword can be written long or short: `FREQuency` accepts `FREQ` or
+  `FREQUENCY`. A keyword in brackets is optional, so `[SOURce:]FREQuency` is also `SOUR:FREQ`.
+- **Queries** end in `?`.
+- **Several commands on one line** are separated by `;`. Each one starts from the root, and a leading `:` is
+  allowed. The answers to all the queries on a line come back on one line, joined by `;`. A line with no query
+  gets no answer.
+- **When a command fails**, its error is queued and the rest of the line is skipped. Read errors with `SYST:ERR?`.
+- **Numbers** accept a decimal point and an exponent (`1.5e3`), and these units: `HZ`, `KHZ`, `MHZ`, `V`, `MV`,
+  `S`, `MS`. `MIN` and `MAX` are accepted wherever a range is given below.
+- **Booleans** are `ON`, `OFF`, `1` or `0`.
+- **Strings** go in `"..."` or `'...'`. A definite-length block looks like `#3256<256 raw bytes>`.
+- **Line length** is at most 2048 bytes, not counting the bytes inside a block.
+
+## Commands
+
+| Command | Range | Query returns | Notes |
+|---|---|---|---|
+| `*IDN?` | | `CYD-DDS,DDS-1,<MAC>,<CYD version>/<AVR version>` | The AVR version is `?` if the ATmega16 does not answer. |
+| `*RST` | | | Defaults: 1 kHz sine, 1 Vpp, offset 0, output off, sync, HS and sweep off. |
+| `*CLS` | | | Clears the error queue. |
+| `*OPC?` | | `1` | Commands finish before their line is answered, so this only confirms the earlier commands are done. |
+| `*SAV n` / `*RCL n` | 0–9 | | Saves or restores the whole state, including the user wave. Stored in flash. `*RCL` of an empty slot gives -224. |
+| `SYST:ERR?` | | `<code>,"<text>"` | Oldest error first. Returns `0,"No error"` when the queue is empty. |
+| `SYST:VERS?` | | `1999.0` | |
+| `OUTPut[:STATe]` | bool | `1`/`0` | With the output off, the output sits at the offset voltage. |
+| `OUTPut:SYNC` | bool | `1`/`0` | Sync pulse on PD5. The top frequency drops to about 2/3 of normal. Turns HS off. |
+| `[SOURce:]FREQuency` | 0.01 Hz – 250 kHz | `%.10g` Hz | Resolution is 16 MHz/(10·2³²), about 0.37 mHz (0.25 mHz with sync). |
+| `[SOURce:]FUNCtion` | `SINusoid`, `SQUare`, `TRIangle`, `RAMP`, `NRAMp`, `ECG`, `NOISe`, `USER` | the short form, e.g. `SIN` | `NRAMp` is a falling ramp. `USER` plays the table loaded with `DATA:USER`. |
+| `[SOURce:]DATA:USER` | 256 values 0–255, as CSV or a `#3256` block | | 128 is mid-scale. If USER is the active wave, the new table plays at once. |
+| `[SOURce:]VOLTage` | 0–10 Vpp | Vpp | Nominal until calibration (see below). |
+| `[SOURce:]VOLTage:OFFSet` | ±5 V | V | |
+| `HS:FREQuency` | 0.12 Hz – 8 MHz | Hz | High-speed square wave from Timer1 on PD5. The frequency steps are 16 MHz/(2·N·k). |
+| `HS:STATe` | bool | `1`/`0` | Turns sync off: HS and sync share PD5. |
+| `[SOURce:]SWEep:STARt` / `:STOP` | 0.01 Hz – 250 kHz | Hz | |
+| `[SOURce:]SWEep:TIME` | 0.05–3600 s | s | One sweep, which then repeats. |
+| `[SOURce:]SWEep:SPACing` | `LINear`, `LOGarithmic` | `LIN`/`LOG` | |
+| `[SOURce:]SWEep:STATe` | bool | `1`/`0` | Steps up to 50 times a second. Each step leaves a flat spot of about 1 ms. While a sweep runs, `FREQ` only stores the frequency, and turning the sweep off returns to it. |
+| `CALibration:STATe?` | | `NOMINAL` | Becomes `CALIBRATED` in phase 2. |
+| `SYSTem:COMMunicate:LAN:SSID "<ssid>","<password>"` | | | Saves the Wi-Fi network and joins it. Over USB this is the way to set up Wi-Fi without the setup hotspot. |
+| `SYSTem:COMMunicate:LAN:IP?` / `:HOSTname?` / `:STATus?` | | address / `cyd-dds.local` / `CONNECTED <ssid>`, `CONNECTING <ssid>`, `AP <hotspot>` or `OFF` | |
+
+## Levels and the ±5 V rule
+
+The output must stay within ±5 V, so a setting is refused (-222, nothing changes) when either of these holds:
+
+- `|offset| + Vpp/2 > 5`;
+- the offset can't be reached at that amplitude.
+
+The offset pot sits in front of the gain stage, so the offset range scales with the amplitude: about
+−2.6·G to +2.5·G, where G = Vpp/5. At 1 Vpp the offset can go to about ±0.5 V. At 0 Vpp only offset 0 is allowed.
+
+To change both values, order the commands so that each step is legal on its own. Lower first, then raise:
+`VOLT:OFFS 0;VOLT 8;VOLT:OFFS 1`.
+
+Inside the instrument, every change moves the pots in the safe order: amplitude down first, then offset, then
+amplitude up. At power-up both pots are homed with the amplitude first.
+
+Until phase 2 calibration, the amplitude and offset come from the nominal circuit model and can be off by 10% or
+more. `CAL:STAT?` reports `NOMINAL` until then.
+
+## Errors
+
+| Code | Meaning |
+|---|---|
+| -100 | Command error |
+| -102 | Syntax error, including a line too long |
+| -104 | Data type error: a string where a number was expected, bad hex |
+| -108 | Too many parameters |
+| -109 | Missing parameter |
+| -113 | Undefined header, or a query-only command used as a command (or the reverse) |
+| -131 | Unknown unit |
+| -222 | Out of range, including the ±5 V rule |
+| -224 | Illegal value: unknown word, empty preset |
+| -240 | Hardware error: the ATmega16 did not answer. The pot positions become unknown and are re-homed on the next change. |
+| -310 | Too many TCP clients (sent to the third client, which is then disconnected) |
+| -350 | Queue overflow: more than 10 errors unread |
+
+## Diagnostics (bench use)
+
+These commands go around the instrument model. Use them for link testing only.
+
+| Command | Returns |
+|---|---|
+| `DIAG:PING?` | `<protocol>,<AVR major>,<AVR minor>` |
+| `DIAG:LINK? "<hex frame>"` | `<status hex>,<payload hex or ->`. Takes a raw link command (see `avr-firmware/src/proto.h`). POT_STEP is refused; use `DIAG:POT` instead. |
+| `DIAG:STAT?` | `running,mode,increment,avr_link_errors,wave_id` |
+| `DIAG:INFO?` | The CYD's count of failed link attempts since boot |
+| `DIAG:POT A\|O,<0-99>` | Moves one pot directly. This bypasses the safety order. |
+| `DIAG:POTHOME` | Homes the amplitude pot, then the offset pot. |
+| `DIAG:LINKABORT` | Starts a frame and abandons it, to test the AVR's timeout recovery. |
