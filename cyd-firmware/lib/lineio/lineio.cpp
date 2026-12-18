@@ -17,6 +17,8 @@ void LineAssembler::feed(const uint8_t *d, size_t n, const std::function<void(co
 		if (buf_.size() >= MAX) {
 			overflow_ = true;
 			buf_.clear();
+			blk_ = 0;                                     // so the next LF ends the dropped line
+			quote_ = 0;
 			on_overflow();
 			return;
 		}
@@ -55,7 +57,7 @@ void LineAssembler::feed(const uint8_t *d, size_t n, const std::function<void(co
 		} else if (blk_ == 2) {
 			if (c >= '0' && c <= '9') {
 				blk_len_ = blk_len_ * 10 + (size_t)(c - '0');
-				if (--blk_digits_ == 0) blk_ = blk_len_ ? 3 : 0;
+				if (--blk_digits_ == 0) blk_ = (blk_len_ && blk_len_ <= MAX) ? 3 : 0;   // longer can't fit a line
 			} else {
 				blk_ = 0;                                 // malformed: the parser reports it
 			}

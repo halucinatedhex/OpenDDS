@@ -66,6 +66,16 @@ static void test_block_bytes_pass_through() {
 	TEST_ASSERT_EQUAL(5 + 256, lines[2].size());
 }
 
+static void test_huge_block_length_does_not_swallow_later_lines() {
+	feed("DATA:USER #9999999999\nFREQ?\n");                 // declared length beyond MAX: not a block
+	TEST_ASSERT_EQUAL(2, lines.size());
+	TEST_ASSERT_EQUAL_STRING("FREQ?", lines[1].c_str());
+	feed("DATA:USER #42000" + std::string(LineAssembler::MAX + 10, 'x') + "\nFREQ?\n");   // overflows inside a block
+	TEST_ASSERT_EQUAL(1, overflows);
+	TEST_ASSERT_EQUAL(3, lines.size());
+	TEST_ASSERT_EQUAL_STRING("FREQ?", lines[2].c_str());
+}
+
 int main() {
 	UNITY_BEGIN();
 	RUN_TEST(test_line_endings);
@@ -73,5 +83,6 @@ int main() {
 	RUN_TEST(test_overflow);
 	RUN_TEST(test_reset_drops_partial);
 	RUN_TEST(test_block_bytes_pass_through);
+	RUN_TEST(test_huge_block_length_does_not_swallow_later_lines);
 	return UNITY_END();
 }
