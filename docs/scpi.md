@@ -65,6 +65,8 @@ the command fails.
 | `[SOURce:]SWEep:SPACing` | `LINear`, `LOGarithmic` | `LIN`/`LOG` | |
 | `[SOURce:]SWEep:STATe` | bool | `1`/`0` | Steps up to 50 times a second. Each step leaves a flat spot of about 1 ms. While a sweep runs, `FREQ` only stores the frequency, and turning the sweep off returns to it. |
 | `CALibration:STATe?` | | `NOMINAL` | Becomes `CALIBRATED` in phase 2. |
+| `DISPlay:THEMe` | `BENCH`, `STUDIO`, `SYNTH`, `PAPER`, `PHOSPHOR`, `DARK`, `AMBER` | the name | The touchscreen theme. Stored. The touch UI redraws in the new theme. |
+| `DISPlay:BRIGhtness` | 10–100 (whole numbers) | percent | Backlight. Stored. |
 | `SYSTem:COMMunicate:LAN:SSID "<ssid>","<password>"` | | | Saves the Wi-Fi network and joins it. Over USB this is the way to set up Wi-Fi without the setup hotspot. |
 | `SYSTem:COMMunicate:LAN:IP?` / `:HOSTname?` / `:STATus?` | | address / `cyd-dds.local` / `CONNECTED <ssid>`, `CONNECTING <ssid>`, `AP <hotspot>` or `OFF` | |
 
@@ -117,3 +119,7 @@ These commands go around the instrument model. Use them for link testing only.
 | `DIAG:POT A\|O,<0-99>` | Moves one pot directly. This bypasses the safety order. |
 | `DIAG:POTHOME` | Homes the amplitude pot, then the offset pot. |
 | `DIAG:LINKABORT` | Starts a frame and abandons it, to test the AVR's timeout recovery. |
+| `DIAG:TOUCH x,y[,ms]` | Presses the touchscreen at screen pixel x,y for ms milliseconds (default 120), as if touched. Used by `bench/ui_check.py`. |
+| `DIAG:TOUCHCAL DEFAULT\|CLEAR` / `DIAG:TOUCHCAL?` | Stores the default touch calibration (and leaves the calibration screen), or clears it so calibration runs at the next start. The query returns `1` if a calibration is stored. |
+| `DIAG:HEAP?` | `<free bytes>,<largest free block>` |
+| `DIAG:SCREEN?` | **USB only.** Answers with a `#6153600` block: 240 rows of 320 pixels, RGB565, big-endian. `bench/screenshot.py` saves it as a PNG. Takes about 14 s. |
