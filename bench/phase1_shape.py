@@ -48,15 +48,17 @@ def main():
     dds, scope = DDS(args.port), Rigol(args.scope)
     tables = load_tables()
     dds.set_hs(0)
+    scope.setup(2, 2.0, 0.001, offset=-2.5, avg=1)   # CH2: sync pulse, 0-5 V
     for w in range(6):
         for f in (100, 10000):
             key = "%s-%d" % (WAVE_NAMES[w], f)
             if log.done(key):
                 continue
+            # sync mode: a pulse on the HS output (CH2) once per table period gives every wave a stable trigger
             dds.wave(w)
-            dds.set_freq(f)
-            dds.run()
-            vdiv, tdiv = scope.fit(1, 5.0, f, offset=-1.9, avg=16)   # DAC node: about -0.4..4.4 V
+            dds.set_freq(f, sync=True)
+            dds.run(sync=True)
+            vdiv, tdiv = scope.fit(1, 5.0, f, offset=-1.9, avg=16, trig_ch=2)   # DAC node: about -0.4..4.4 V
             # the DS1052E manages only a few averaged sweeps per second: allow 0.25 s per sweep plus the sweep time
             time.sleep(max(6.0, 16 * (12 * tdiv + 0.25)))
             v = scope.capture(1)

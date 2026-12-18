@@ -85,7 +85,7 @@ def test_query_gives_up_after_retries():
 def test_capture_converts_raw_to_volts():
     data = bytes([125, 100, 150])
     inst = FakeInst(raw=b"#8" + b"%08d" % len(data) + data)
-    v = scope(inst).capture(1)
+    v = scope(inst).capture(1, skip=0)
     np.testing.assert_allclose(v, [0.0, 1.0, -1.0])
     assert ":WAV:POIN:MODE NOR" in inst.writes
     assert ":WAV:DATA? CHAN1" in inst.writes
@@ -94,7 +94,7 @@ def test_capture_converts_raw_to_volts():
 def test_capture_applies_scale_and_offset():
     inst = FakeInst(raw=b"#800000001" + bytes([125]), scale="0.5", offset="1.0")
     # offset 1 V at 0.5 V/div shifts the screen centre by 2 div = 50 counts
-    np.testing.assert_allclose(scope(inst).capture(2), [-1.0])
+    np.testing.assert_allclose(scope(inst).capture(2, skip=0), [-1.0])
 
 
 def test_fit_spans_about_6_divisions_and_2_to_5_periods():
@@ -121,3 +121,19 @@ def test_setup_restarts_averaging():
     scope(inst).setup(1, 1.0, 0.002, avg=16)
     i = inst.writes.index(":ACQ:TYPE AVER")
     assert ":ACQ:TYPE NORM" in inst.writes[:i]
+
+
+def test_capture_drops_the_bad_leading_points_by_default():
+    # the DS1052E's first ~45 points are wrong (found at the bench); capture() drops 50
+    data = bytes([0] * 50 + [125] * 540)
+    inst = FakeInst(raw=b"#800000600" + data)
+    v = scope(inst).capture(1)
+    assert len(v) == 540
+    np.testing.assert_allclose(v, 0.0)
+
+
+def test_trigger_on_another_channel():
+    inst = FakeInst()
+    scope(inst).fit(1, 5.0, 100, trig_ch=2)
+    assert ":TRIG:EDGE:SOUR CHAN2" in inst.writes
+    assert ":TRIG:EDGE:SOUR CHAN1" not in inst.writes
