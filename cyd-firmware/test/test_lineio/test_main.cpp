@@ -34,15 +34,16 @@ static void test_telnet_iac_stripped() {
 }
 
 static void test_overflow() {
-	feed(std::string(1025, 'A'));
+	TEST_ASSERT_TRUE(LineAssembler::MAX >= 1100);              // a 256-value CSV DATA:USER line fits
+	feed(std::string(LineAssembler::MAX + 1, 'A'));
 	TEST_ASSERT_EQUAL(1, overflows);
 	feed(std::string(500, 'B') + "\nFREQ?\n");
 	TEST_ASSERT_EQUAL(1, overflows);
 	TEST_ASSERT_EQUAL(1, lines.size());
 	TEST_ASSERT_EQUAL_STRING("FREQ?", lines[0].c_str());
-	feed(std::string(1024, 'C') + "\n");                    // exactly MAX is fine
+	feed(std::string(LineAssembler::MAX, 'C') + "\n");      // exactly MAX is fine
 	TEST_ASSERT_EQUAL(2, lines.size());
-	TEST_ASSERT_EQUAL(1024, lines[1].size());
+	TEST_ASSERT_EQUAL(LineAssembler::MAX, lines[1].size());
 }
 
 static void test_reset_drops_partial() {
@@ -52,11 +53,25 @@ static void test_reset_drops_partial() {
 	TEST_ASSERT_EQUAL_STRING("NEW", lines[0].c_str());
 }
 
+static void test_block_bytes_pass_through() {
+	std::string blk = std::string("DATA:USER #15") + std::string("\n\r\xFF\xFB#", 5) + ";FREQ?\n";
+	feed(blk);
+	TEST_ASSERT_EQUAL(1, lines.size());
+	TEST_ASSERT_EQUAL_STRING_LEN("DATA:USER #15\n\r\xFF\xFB#;FREQ?", lines[0].data(), lines[0].size());
+	TEST_ASSERT_EQUAL(13 + 5 + 6, lines[0].size());
+	feed("X \"#9\" #Z\n");                                // '#' in a string or not followed by a digit: plain text
+	TEST_ASSERT_EQUAL_STRING("X \"#9\" #Z", lines[1].c_str());
+	feed(std::string("#3256") + std::string(256, '\n') + "\n");   // block split across feeds still works
+	TEST_ASSERT_EQUAL(3, lines.size());
+	TEST_ASSERT_EQUAL(5 + 256, lines[2].size());
+}
+
 int main() {
 	UNITY_BEGIN();
 	RUN_TEST(test_line_endings);
 	RUN_TEST(test_telnet_iac_stripped);
 	RUN_TEST(test_overflow);
 	RUN_TEST(test_reset_drops_partial);
+	RUN_TEST(test_block_bytes_pass_through);
 	return UNITY_END();
 }

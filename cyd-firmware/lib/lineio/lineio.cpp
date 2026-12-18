@@ -6,12 +6,29 @@ void LineAssembler::reset() {
 	buf_.clear();
 	overflow_ = false;
 	iac_ = 0;
+	quote_ = 0;
+	blk_ = 0;
 }
 
 void LineAssembler::feed(const uint8_t *d, size_t n, const std::function<void(const std::string &)> &line,
                          const std::function<void()> &on_overflow) {
+	auto put = [&](uint8_t c) {
+		if (overflow_) return;
+		if (buf_.size() >= MAX) {
+			overflow_ = true;
+			buf_.clear();
+			on_overflow();
+			return;
+		}
+		buf_ += (char)c;
+	};
 	for (size_t i = 0; i < n; i++) {
 		uint8_t c = d[i];
+		if (blk_ == 3) {                                  // raw block byte
+			put(c);
+			if (--blk_len_ == 0) blk_ = 0;
+			continue;
+		}
 		switch (iac_) {
 		case 1:   // after IAC; an escaped 0xFF (IAC IAC) is not valid in a command line and is dropped too
 			iac_ = (c >= WILL && c <= DONT) ? 2 : (c == SB ? 3 : 0);
@@ -27,15 +44,28 @@ void LineAssembler::feed(const uint8_t *d, size_t n, const std::function<void(co
 			if (!overflow_) line(buf_);
 			buf_.clear();
 			overflow_ = false;
+			quote_ = 0;
+			blk_ = 0;
 			continue;
 		}
-		if (overflow_) continue;
-		if (buf_.size() >= MAX) {
-			overflow_ = true;
-			buf_.clear();
-			on_overflow();
-			continue;
+		if (blk_ == 1) {
+			blk_ = (c >= '1' && c <= '9') ? 2 : 0;
+			blk_digits_ = (size_t)(c - '0');
+			blk_len_ = 0;
+		} else if (blk_ == 2) {
+			if (c >= '0' && c <= '9') {
+				blk_len_ = blk_len_ * 10 + (size_t)(c - '0');
+				if (--blk_digits_ == 0) blk_ = blk_len_ ? 3 : 0;
+			} else {
+				blk_ = 0;                                 // malformed: the parser reports it
+			}
+		} else if (quote_) {
+			if (c == quote_) quote_ = 0;
+		} else if (c == '"' || c == '\'') {
+			quote_ = (char)c;
+		} else if (c == '#') {
+			blk_ = 1;
 		}
-		buf_ += (char)c;
+		put(c);
 	}
 }
