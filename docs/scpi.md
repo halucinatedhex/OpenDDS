@@ -88,7 +88,11 @@ the command fails.
 | `SYSTem:UPDate:LOCal:ABORt` | | | Abandons a USB update. The running firmware is untouched. |
 | `SYSTem:REBoot` | | | Restarts the CYD. |
 
-Update errors: -221 busy or nothing to install, -222 too big, -224 bad size, hash or image, -240 the download,
+**USB only:** setting `SYST:UPD:URL`, the `SYST:UPD:LOC:*` commands and `DIAG:OTA:FAILNEXT` answer -203 (Command
+protected) over TCP and the web page. TCP 5025 has no password, so nothing that can bring in an image of its own
+is reachable from the network. Checking for and installing a release work everywhere.
+
+Update errors: -203 USB only (above), -221 busy or nothing to install, -222 too big, -224 bad size, hash or image, -240 the download,
 the flash write or the AVR link failed (the words in `SYST:UPD:STAT?` say which).
 
 ## Levels and the ±5 V rule

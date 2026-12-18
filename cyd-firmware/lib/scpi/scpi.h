@@ -21,6 +21,7 @@ struct Ctx {
 	bool query = false;
 	std::string out;     // a query's answer
 	int err = 0;         // a handler sets an SCPI error code here
+	bool remote = false; // the line came over the network (TCP, the web page), not USB
 };
 
 using Handler = std::function<void(Ctx &)>;
@@ -29,7 +30,8 @@ class Parser {
 public:
 	static constexpr size_t QUEUE_MAX = 10;
 	void add(const char *pattern, Handler h);
-	std::string execute(const std::string &line);   // response without '\n', "" when the line has no query
+	// response without '\n', "" when the line has no query; remote: from the network rather than USB
+	std::string execute(const std::string &line, bool remote = false);
 	void push_error(int code);
 	std::string pop_error();
 	size_t error_count() const { return errors_.size(); }

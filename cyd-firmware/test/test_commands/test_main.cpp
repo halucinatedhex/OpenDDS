@@ -317,6 +317,29 @@ static void test_update_commands() {
 	r.execute("DIAG:OTA:FAILNEXT");
 	TEST_ASSERT_EQUAL(1, fails);
 	TEST_ASSERT_EQUAL(0, r.error_count());
+
+	// over the network (TCP 5025, the web page), nothing that can bring in an arbitrary image
+	const std::string protect = "-203,\"Command protected\"";
+	r.execute("SYST:UPD:URL \"http://evil/m.json\"", true);
+	TEST_ASSERT_EQUAL_STRING(protect.c_str(), r.pop_error().c_str());
+	TEST_ASSERT_EQUAL_STRING("\"\"", r.execute("SYST:UPD:URL?", true).c_str());   // reading it is fine
+	last_size = 0;
+	r.execute("SYST:UPD:LOC:BEG 99,\"" + std::string(64, 'a') + "\"", true);
+	TEST_ASSERT_EQUAL_STRING(protect.c_str(), r.pop_error().c_str());
+	TEST_ASSERT_EQUAL(0, last_size);
+	size_t had = data.size();
+	r.execute("SYST:UPD:LOC:DATA #13abc", true);
+	TEST_ASSERT_EQUAL_STRING(protect.c_str(), r.pop_error().c_str());
+	TEST_ASSERT_EQUAL(had, data.size());
+	r.execute("SYST:UPD:LOC:END", true);
+	TEST_ASSERT_EQUAL_STRING(protect.c_str(), r.pop_error().c_str());
+	r.execute("DIAG:OTA:FAILNEXT", true);
+	TEST_ASSERT_EQUAL_STRING(protect.c_str(), r.pop_error().c_str());
+	TEST_ASSERT_EQUAL(1, fails);
+	r.execute("SYST:UPD:CHEC;SYST:UPD:INST CYD", true);   // checking and installing a release stay open
+	TEST_ASSERT_EQUAL(2, checks);
+	TEST_ASSERT_EQUAL(2, installs_cyd);
+	TEST_ASSERT_EQUAL(0, r.error_count());
 }
 
 int main() {

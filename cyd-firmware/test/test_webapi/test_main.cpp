@@ -14,6 +14,7 @@ void setUp() {
 		else if (c.params.size() != 1) c.err = -109;
 	});
 	p->add("NAME", [](scpi::Ctx &c) { c.out = "a\"b\\c"; });
+	p->add("WHERE", [](scpi::Ctx &c) { c.out = c.remote ? "remote" : "usb"; });
 }
 void tearDown() { delete p; }
 
@@ -51,6 +52,8 @@ static void test_handle_query_and_error() {
 	TEST_ASSERT_TRUE(has(r, "\"m\":\"Missing parameter\""));
 	r = handle("{\"id\":9,\"cmd\":\"NAME?\"}", *p);
 	TEST_ASSERT_TRUE(has(r, "\"r\":\"a\\\"b\\\\c\""));
+	r = handle("{\"id\":11,\"cmd\":\"WHERE?\"}", *p);   // the page's commands count as remote
+	TEST_ASSERT_TRUE(has(r, "\"r\":\"remote\""));
 	r = handle("{\"id\":10,\"cmd\":\"FREQ \\\"x\\\\y\\\"\"}", *p);   // escaped quotes inside cmd parse
 	TEST_ASSERT_TRUE(has(r, "\"id\":10"));
 }

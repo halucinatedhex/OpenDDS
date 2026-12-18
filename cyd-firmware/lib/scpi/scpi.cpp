@@ -21,6 +21,7 @@ const char *error_text(int code) {
 	case -109: return "Missing parameter";
 	case -113: return "Undefined header";
 	case -131: return "Invalid suffix";
+	case -203: return "Command protected";
 	case -221: return "Settings conflict";
 	case -222: return "Data out of range";
 	case -224: return "Illegal parameter value";
@@ -162,7 +163,7 @@ static int parse_param(const std::string &s, size_t &i, Param &p) {
 	return 0;
 }
 
-std::string Parser::execute(const std::string &line) {
+std::string Parser::execute(const std::string &line, bool remote) {
 	std::string out;
 	bool any = false;
 	size_t i = 0;
@@ -175,6 +176,7 @@ std::string Parser::execute(const std::string &line) {
 		std::string hdr;
 		while (i < s.size() && s[i] != ' ' && s[i] != ';' && s[i] != '\t') hdr += s[i++];
 		Ctx c;
+		c.remote = remote;
 		if (!hdr.empty() && hdr.back() == '?') { c.query = true; hdr.pop_back(); }
 		if (!hdr.empty() && hdr[0] == ':') hdr.erase(0, 1);
 		std::vector<std::string> mn;

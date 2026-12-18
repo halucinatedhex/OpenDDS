@@ -148,8 +148,22 @@ static void test_error_counter_and_last_error() {
 	TEST_ASSERT_EQUAL(-113, p->last_error());
 }
 
+static void test_remote_flag_reaches_handlers() {
+	scpi::Parser p;
+	static int seen = -1;
+	p.add("SYSTem:THING", [](scpi::Ctx &c) { seen = c.remote ? 1 : 0; });
+	p.execute("SYST:THING");
+	TEST_ASSERT_EQUAL(0, seen);   // USB, the default
+	p.execute("SYST:THING", true);
+	TEST_ASSERT_EQUAL(1, seen);
+	p.execute("*CLS;SYST:THING", true);   // every command of a compound line
+	TEST_ASSERT_EQUAL(1, seen);
+	TEST_ASSERT_EQUAL_STRING("Command protected", scpi::error_text(-203));
+}
+
 int main() {
 	UNITY_BEGIN();
+	RUN_TEST(test_remote_flag_reaches_handlers);
 	RUN_TEST(test_header_forms);
 	RUN_TEST(test_optional_tail_node_and_longer_pattern);
 	RUN_TEST(test_queries_joined);

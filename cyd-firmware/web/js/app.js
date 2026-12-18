@@ -370,7 +370,10 @@
     document.body.className = openIt ? "open" : "";
     if (openIt && connected) {
       pollUpdate();
-      send("SYST:UPD:URL?", function (r, e) { if (!e) $("devurl").value = r.replace(/^"|"$/g, ""); });
+      // a developer manifest URL is set over USB only (SYST:UPD:URL); the page just shows it
+      send("SYST:UPD:URL?", function (r, e) {
+        if (!e) $("devurl").textContent = r.replace(/^"|"$/g, "") || "GitHub releases";
+      });
     }
   }
 
@@ -502,14 +505,6 @@
     });
     $("instcyd").addEventListener("click", function () { installPart("CYD"); });
     $("instavr").addEventListener("click", function () { installPart("AVR"); });
-    $("devurlset").addEventListener("click", function () {
-      var cb = function (r, e, m) {
-        $("updmsg").className = "msg" + (e ? " bad" : "");
-        $("updmsg").textContent = e ? "Not a usable URL (http:// or https://, no spaces or quotes)." : "Saved. Check now uses it.";
-      };
-      cb.quiet = true;
-      send("SYST:UPD:URL " + DDS.scpiString($("devurl").value.trim()), cb);
-    });
   }
 
   document.addEventListener("DOMContentLoaded", function () {

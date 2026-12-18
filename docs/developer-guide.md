@@ -67,9 +67,12 @@ tag (`scripts/check_versions.py`), builds, attaches the files, and attaches `cyd
 (`scripts/release_manifest.py`) last, because the CYD reads it to find the rest.
 
 **Where the CYD looks.** `-DCYD_REPO=\"owner/name\"` in `platformio.ini` sets the GitHub repository; it's empty
-until one is chosen, and Check now says so. `SYST:UPD:URL "http://<mac>:8000/cyd-dds-release.json"` points one
+until one is chosen, and Check now says so. `SYST:UPD:URL "http://<mac>:8000/cyd-dds-release.json"` (over USB) points one
 CYD at a manifest you serve yourself (`python3 -m http.server` in a folder with the manifest and its files),
 for testing before a release.
+
+**USB only.** Setting the developer URL, the USB update and FAILNEXT are refused over TCP and the web page
+(-203): port 5025 has no password, and an image from anywhere but the release source must need physical access.
 
 **Over USB.** `SYST:UPD:LOC:BEG <size>,"<sha256>"[,AVR]`, then the image in blocks with `SYST:UPD:LOC:DATA`
 (1 KB each, confirmed with `*OPC?`), then `SYST:UPD:LOC:END`. `bench/update_check.py` has a `send_image` helper.

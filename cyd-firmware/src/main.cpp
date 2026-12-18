@@ -150,7 +150,7 @@ void setup() {
 	};
 	ping();
 	last_ping = millis();
-	tcp_begin([](const std::string &line) { return parser.execute(line); }, [] { parser.push_error(-102); });
+	tcp_begin([](const std::string &line) { return parser.execute(line, true); }, [] { parser.push_error(-102); });
 }
 
 void loop() {

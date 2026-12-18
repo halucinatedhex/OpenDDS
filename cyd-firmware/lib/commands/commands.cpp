@@ -350,6 +350,13 @@ void register_commands(scpi::Parser &p, Instrument &inst, LinkFn link, Pots &pot
 }
 
 void register_update_commands(scpi::Parser &p, const UpdInfo &u) {
+	// Over the network (TCP 5025 has no password; the web page may have none) nothing may bring in an image of
+	// its own: the developer URL, the USB update and FAILNEXT are USB-only. Checking and installing a release
+	// from the default source stay open.
+	auto usb_only = [](Ctx &c) {
+		if (c.remote) c.err = -203;
+		return !c.remote;
+	};
 	// a command whose hook isn't there doesn't exist
 	auto have = [](Ctx &c, bool h) {
 		if (!h) c.err = -113;
@@ -365,16 +372,17 @@ void register_update_commands(scpi::Parser &p, const UpdInfo &u) {
 		if (w != "CYD" && w != "AVR") { c.err = -224; return; }
 		set_err(c, u.install(w));
 	}));
-	p.add("SYSTem:UPDate:URL", [u, have](Ctx &c) {
+	p.add("SYSTem:UPDate:URL", [u, have, usb_only](Ctx &c) {
 		if (!have(c, u.url_get && u.url_set)) return;
 		if (c.query) { c.out = "\"" + u.url_get() + "\""; return; }
+		if (!usb_only(c)) return;
 		if (!one_param(c)) return;
 		if (c.params[0].kind != Param::STR) { c.err = -104; return; }
 		if (!upd::url_ok(c.params[0].text)) { c.err = -224; return; }
 		set_err(c, u.url_set(c.params[0].text));
 	});
-	p.add("SYSTem:UPDate:LOCal:BEGin", command_only([u, have](Ctx &c) {
-		if (!have(c, (bool)u.local_begin)) return;
+	p.add("SYSTem:UPDate:LOCal:BEGin", command_only([u, have, usb_only](Ctx &c) {
+		if (!have(c, (bool)u.local_begin) || !usb_only(c)) return;
 		if (c.params.size() < 2) { c.err = -109; return; }
 		if (c.params.size() > 3) { c.err = -108; return; }
 		if (c.params[0].kind != Param::NUM || c.params[1].kind != Param::STR) { c.err = -104; return; }
@@ -392,15 +400,21 @@ void register_update_commands(scpi::Parser &p, const UpdInfo &u) {
 		if (n < 1 || n > max || n != (double)(uint32_t)n || !hex) { c.err = -224; return; }
 		set_err(c, u.local_begin((uint32_t)n, sha, part));
 	}));
-	p.add("SYSTem:UPDate:LOCal:DATA", command_only([u, have](Ctx &c) {
-		if (!have(c, (bool)u.local_data) || !one_param(c)) return;
+	p.add("SYSTem:UPDate:LOCal:DATA", command_only([u, have, usb_only](Ctx &c) {
+		if (!have(c, (bool)u.local_data) || !usb_only(c) || !one_param(c)) return;
 		if (c.params[0].kind != Param::BLOCK) { c.err = -104; return; }
 		const std::string &b = c.params[0].text;
 		set_err(c, u.local_data((const uint8_t *)b.data(), b.size()));
 	}));
-	p.add("SYSTem:UPDate:LOCal:END", command_only([u, have](Ctx &c) { if (have(c, (bool)u.local_end)) set_err(c, u.local_end()); }));
-	p.add("SYSTem:UPDate:LOCal:ABORt", command_only([u, have](Ctx &c) { if (have(c, (bool)u.local_abort)) u.local_abort(); }));
+	p.add("SYSTem:UPDate:LOCal:END", command_only([u, have, usb_only](Ctx &c) {
+		if (have(c, (bool)u.local_end) && usb_only(c)) set_err(c, u.local_end());
+	}));
+	p.add("SYSTem:UPDate:LOCal:ABORt", command_only([u, have, usb_only](Ctx &c) {
+		if (have(c, (bool)u.local_abort) && usb_only(c)) u.local_abort();
+	}));
 	p.add("SYSTem:REBoot", command_only([u, have](Ctx &c) { if (have(c, (bool)u.reboot)) u.reboot(); }));
 	p.add("DIAGnostic:OTA", query_only([u, have](Ctx &c) { if (have(c, (bool)u.ota_diag)) c.out = u.ota_diag(); }));
-	p.add("DIAGnostic:OTA:FAILNEXT", command_only([u, have](Ctx &c) { if (have(c, (bool)u.fail_next)) u.fail_next(); }));
+	p.add("DIAGnostic:OTA:FAILNEXT", command_only([u, have, usb_only](Ctx &c) {
+		if (have(c, (bool)u.fail_next) && usb_only(c)) u.fail_next();
+	}));
 }

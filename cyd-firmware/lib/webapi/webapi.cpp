@@ -182,7 +182,7 @@ std::string handle(const std::string &msg, scpi::Parser &p) {
 	if (cmd.size() > MAX_CMD || cmd.find('\n') != std::string::npos || cmd.find('\r') != std::string::npos)
 		return reply(id, "", -102);
 	unsigned before = p.errors_pushed();
-	std::string r = p.execute(cmd);
+	std::string r = p.execute(cmd, true);
 	int e = p.errors_pushed() != before ? p.last_error() : 0;
 	return reply(id, r, e);
 }
