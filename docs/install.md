@@ -1,6 +1,6 @@
 # Installing CYD-DDS
 
-Two one-time jobs: the CYD's first firmware, over USB, and the ATmega16's firmware plus its bootloader, with a
+Wire the two boards first: [hardware.md](hardware.md). Then two one-time jobs: the CYD's first firmware, over USB, and the ATmega16's firmware plus its bootloader, with a
 USBasp. After that, both are updated from the touchscreen or the web page ([user-guide.md](user-guide.md#updates)).
 
 ## The CYD

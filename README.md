@@ -15,7 +15,10 @@ On first start, with no Wi-Fi network saved, the CYD opens a hotspot `CYD-DDS-xx
 | `hw/` | ArduinoISP helper (bench photos and stock-firmware backups are kept locally, not in the repository) | |
 | `docs/` | Board survey, decisions, designs and plans | |
 
-Using it: [docs/user-guide.md](docs/user-guide.md). Installing: [docs/install.md](docs/install.md). Releases and
+![Wiring](docs/img/hardware-wiring.svg)
+
+Using it: [docs/user-guide.md](docs/user-guide.md). Installing: [docs/install.md](docs/install.md). Wiring and
+schematic: [docs/hardware.md](docs/hardware.md). Releases and
 updates: the CYD checks this repository's latest release when you tap Check now.
 
 Start with `docs/decisions.md`, then `docs/developer-guide.md`. Designs and plans are in `docs/superpowers/`.

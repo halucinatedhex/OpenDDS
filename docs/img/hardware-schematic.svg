@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="810" viewBox="0 0 1200 810" font-family="Helvetica, Arial, sans-serif" font-size="12">
+  <title>OpenDDS schematic: link interface, power, X9C control and output stage</title>
+  <defs>
+    <g id="gnd">
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#222" stroke-width="2"/>
+      <line x1="-10" y1="8" x2="10" y2="8" stroke="#222" stroke-width="2"/>
+      <line x1="-6" y1="12" x2="6" y2="12" stroke="#222" stroke-width="2"/>
+      <line x1="-2" y1="16" x2="2" y2="16" stroke="#222" stroke-width="2"/>
+    </g>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#222"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="810" fill="#fff"/>
+  <text x="20" y="36" font-size="20" font-weight="bold" fill="#111">OpenDDS schematic</text>
+  <text x="20" y="57" font-size="13" fill="#555">Solid: as built. Dashed: phase 2, planned (X9C503 pots not fitted yet; the board's own pots R23/R24 are removed).</text>
+
+  <!-- ============ A: link ============ -->
+  <rect x="20" y="70" width="560" height="330" rx="8" fill="none" stroke="#bbb"/>
+  <text x="32" y="90" font-size="14" font-weight="bold" fill="#333">A · Link interface (as built)</text>
+  <rect x="40" y="110" width="120" height="270" fill="#eef4fb" stroke="#2b5d8a" stroke-width="2"/>
+  <text x="100" y="250" text-anchor="middle" font-size="14" font-weight="bold" fill="#1d4466">ESP32</text>
+  <text x="100" y="267" text-anchor="middle" fill="#1d4466">(CYD, 3.3 V)</text>
+  <g text-anchor="end" fill="#1d4466"><text x="154" y="154">IO27</text><text x="154" y="214">IO22</text><text x="154" y="294">IO35</text><text x="154" y="369">GND</text></g>
+  <rect x="440" y="110" width="120" height="270" fill="#f6f6ef" stroke="#6b6b3a" stroke-width="2"/>
+  <text x="500" y="250" text-anchor="middle" font-size="14" font-weight="bold" fill="#4a4a22">ATmega16</text>
+  <text x="500" y="267" text-anchor="middle" fill="#4a4a22">(DDS board, 5 V)</text>
+  <g fill="#4a4a22"><text x="446" y="154">PB5 · 1</text><text x="446" y="214">PB7 · 3</text><text x="446" y="294">PB6 · 2</text><text x="446" y="369">GND</text></g>
+  <g stroke="#222" stroke-width="2" fill="none">
+    <line x1="160" y1="150" x2="440" y2="150"/>
+    <line x1="160" y1="210" x2="440" y2="210"/>
+    <line x1="210" y1="210" x2="210" y2="218"/><rect x="203" y="218" width="14" height="30" fill="#fff"/><line x1="210" y1="248" x2="210" y2="252"/>
+    <line x1="160" y1="290" x2="280" y2="290"/><rect x="280" y="283" width="50" height="14" fill="#fff"/><line x1="330" y1="290" x2="440" y2="290"/>
+    <line x1="230" y1="290" x2="230" y2="298"/><rect x="223" y="298" width="14" height="30" fill="#fff"/><line x1="230" y1="328" x2="230" y2="334"/>
+    <line x1="160" y1="365" x2="440" y2="365"/>
+  </g>
+  <circle cx="210" cy="210" r="4" fill="#222"/><circle cx="230" cy="290" r="4" fill="#222"/>
+  <use href="#gnd" x="210" y="252"/><use href="#gnd" x="230" y="334"/>
+  <g fill="#fff" stroke="#222" stroke-width="1.5"><circle cx="395" cy="150" r="4"/><circle cx="395" cy="210" r="4"/><circle cx="395" cy="290" r="4"/><circle cx="395" cy="365" r="4"/></g>
+  <g font-size="10" text-anchor="middle" fill="#555"><text x="395" y="141">JP10-1</text><text x="395" y="201">JP10-7</text><text x="395" y="281">JP10-9</text><text x="395" y="356">JP10-4</text></g>
+  <g fill="#222">
+    <text x="260" y="143">MOSI</text><text x="260" y="203">SCK</text><text x="170" y="283">MISO</text><text x="260" y="358">GND</text>
+    <text x="222" y="238">10 kΩ</text><text x="242" y="318">20 kΩ</text><text x="288" y="278">10 kΩ</text>
+  </g>
+  <g font-size="11" fill="#555"><text x="275" y="240">pull-down: SCK idles low</text><text x="250" y="320"> </text><text x="250" y="336">5 V → 3.3 V at IO35</text></g>
+
+  <!-- ============ B: power ============ -->
+  <rect x="600" y="70" width="580" height="165" rx="8" fill="none" stroke="#bbb"/>
+  <text x="612" y="90" font-size="14" font-weight="bold" fill="#333">B · Power (DDS board)</text>
+  <circle cx="645" cy="160" r="11" fill="#fff" stroke="#222" stroke-width="2"/><circle cx="645" cy="160" r="3" fill="#222"/>
+  <text x="625" y="190" fill="#222">DC jack</text>
+  <g stroke="#222" stroke-width="2" fill="none">
+    <line x1="656" y1="160" x2="730" y2="160"/>
+    <line x1="700" y1="160" x2="700" y2="115"/><line x1="700" y1="115" x2="840" y2="115"/>
+    <line x1="700" y1="160" x2="700" y2="205"/><line x1="700" y1="205" x2="730" y2="205"/>
+    <line x1="830" y1="160" x2="840" y2="160"/><line x1="830" y1="205" x2="840" y2="205"/>
+  </g>
+  <circle cx="700" cy="160" r="4" fill="#222"/>
+  <rect x="730" y="142" width="100" height="36" rx="3" fill="#fff" stroke="#222" stroke-width="2"/>
+  <text x="780" y="158" text-anchor="middle" font-weight="bold">AMS1117-5.0</text><text x="780" y="172" text-anchor="middle">U3</text>
+  <rect x="730" y="190" width="100" height="30" rx="3" fill="#fff" stroke="#222" stroke-width="2"/>
+  <text x="780" y="209" text-anchor="middle"><tspan font-weight="bold">7660</tspan> U5</text>
+  <g fill="#222">
+    <text x="846" y="119">op-amp V+ (the jack voltage)</text>
+    <text x="846" y="164">+5 V: ATmega16, logic, LCD, X9C VCC</text>
+    <text x="846" y="209">op-amp V− (about −jack)</text>
+  </g>
+  <text x="846" y="229" font-size="11" fill="#b00020">Use a 9 V adapter: the 7660 is rated for 10.5 V in.</text>
+
+  <!-- ============ C: X9C control ============ -->
+  <rect x="600" y="250" width="580" height="150" rx="8" fill="none" stroke="#bbb" stroke-dasharray="6 4"/>
+  <text x="612" y="270" font-size="14" font-weight="bold" fill="#333">C · X9C503 control (phase 2, planned)</text>
+  <rect x="620" y="285" width="110" height="100" fill="#f6f6ef" stroke="#6b6b3a" stroke-width="2"/>
+  <text x="628" y="303" font-weight="bold" fill="#4a4a22">ATmega16</text>
+  <g text-anchor="end" fill="#4a4a22"><text x="724" y="304">PD3</text><text x="724" y="339">PD2</text><text x="724" y="374">PD4</text></g>
+  <g stroke="#222" stroke-width="2" fill="none" stroke-dasharray="6 4">
+    <line x1="730" y1="300" x2="930" y2="300"/>
+    <line x1="730" y1="335" x2="860" y2="335"/><line x1="860" y1="320" x2="860" y2="350"/>
+    <line x1="860" y1="320" x2="930" y2="320"/><line x1="860" y1="350" x2="930" y2="350"/>
+    <line x1="730" y1="370" x2="930" y2="370"/>
+  </g>
+  <circle cx="860" cy="335" r="4" fill="#222"/>
+  <g fill="#222" font-size="11"><text x="745" y="294">INC (amplitude)</text><text x="745" y="329">U/D (both)</text><text x="745" y="364">INC (offset)</text></g>
+  <g fill="#fff" stroke="#222" stroke-width="2" stroke-dasharray="6 4">
+    <rect x="930" y="285" width="100" height="45"/><rect x="930" y="340" width="100" height="45"/>
+  </g>
+  <g fill="#222" font-size="11">
+    <text x="936" y="304">INC</text><text x="936" y="324">U/D</text><text x="972" y="300" font-weight="bold">X9C #1</text><text x="972" y="314">amplitude</text>
+    <text x="936" y="354">U/D</text><text x="936" y="374">INC</text><text x="972" y="360" font-weight="bold">X9C #2</text><text x="972" y="374">offset</text>
+  </g>
+  <g fill="#555" font-size="11">
+    <text x="1042" y="298">CS → GND</text><text x="1042" y="314">VCC +5 V, VSS GND</text>
+    <text x="1042" y="334">Lines run through the</text><text x="1042" y="348">START, RIGHT and UP</text><text x="1042" y="362">button pads; open-drain,</text><text x="1042" y="376">idle low.</text>
+  </g>
+
+  <!-- ============ D: output stage ============ -->
+  <rect x="20" y="415" width="1160" height="380" rx="8" fill="none" stroke="#bbb"/>
+  <text x="32" y="435" font-size="14" font-weight="bold" fill="#333">D · Output stage (LM2904, rails from B)</text>
+
+  <!-- DAC -->
+  <text x="40" y="502" fill="#555">PORTA (PA0–PA7)</text>
+  <rect x="40" y="510" width="110" height="60" fill="#fff" stroke="#222" stroke-width="2"/>
+  <text x="95" y="537" text-anchor="middle" font-weight="bold">R-2R DAC</text><text x="95" y="553" text-anchor="middle">Vdac 0–5 V</text>
+
+  <g stroke="#222" stroke-width="2" fill="none">
+    <!-- stage 1 -->
+    <line x1="150" y1="540" x2="200" y2="540"/><rect x="200" y="533" width="50" height="14" fill="#fff"/><line x1="250" y1="540" x2="340" y2="540"/>
+    <line x1="300" y1="540" x2="300" y2="470"/><line x1="300" y1="470" x2="330" y2="470"/><rect x="330" y="463" width="50" height="14" fill="#fff"/>
+    <line x1="380" y1="470" x2="450" y2="470"/><line x1="450" y1="470" x2="450" y2="560"/>
+    <path d="M340 515 L340 605 L420 560 Z" fill="#fff"/>
+    <line x1="420" y1="560" x2="480" y2="560"/>
+    <!-- offset network -->
+    <line x1="340" y1="580" x2="310" y2="580"/><line x1="310" y1="580" x2="310" y2="645"/><line x1="310" y1="645" x2="210" y2="645"/><line x1="210" y1="645" x2="210" y2="668"/>
+    <line x1="150" y1="700" x2="180" y2="700"/><line x1="240" y1="700" x2="260" y2="700"/>
+    <line x1="310" y1="700" x2="330" y2="700"/><rect x="330" y="693" width="50" height="14" fill="#fff"/><line x1="380" y1="700" x2="400" y2="700"/>
+    <line x1="400" y1="692" x2="400" y2="708"/>
+    <!-- stage 2 -->
+    <rect x="480" y="553" width="50" height="14" fill="#fff"/><line x1="530" y1="560" x2="570" y2="560"/>
+    <line x1="650" y1="560" x2="810" y2="560"/><line x1="810" y1="560" x2="810" y2="620"/>
+    <line x1="610" y1="600" x2="700" y2="600"/>
+    <path d="M700 575 L700 665 L780 620 Z" fill="#fff"/>
+    <line x1="780" y1="620" x2="810" y2="620"/><line x1="810" y1="620" x2="880" y2="620"/>
+    <line x1="700" y1="640" x2="680" y2="640"/>
+  </g>
+  <!-- pots and 47k (dashed = phase 2) -->
+  <g stroke="#222" stroke-width="2" fill="#fff" stroke-dasharray="6 4">
+    <rect x="180" y="693" width="60" height="14"/>
+    <rect x="260" y="693" width="50" height="14"/>
+    <rect x="570" y="553" width="80" height="14"/>
+  </g>
+  <line x1="210" y1="668" x2="210" y2="691" stroke="#222" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="610" y1="600" x2="610" y2="569" stroke="#222" stroke-width="2" marker-end="url(#arr)"/>
+  <circle cx="300" cy="540" r="4" fill="#222"/><circle cx="450" cy="560" r="4" fill="#222"/><circle cx="810" cy="620" r="4" fill="#222"/>
+  <use href="#gnd" x="150" y="700"/><use href="#gnd" x="680" y="640"/>
+  <!-- BNC -->
+  <circle cx="892" cy="620" r="12" fill="#fff" stroke="#222" stroke-width="2"/><circle cx="892" cy="620" r="3" fill="#222"/>
+
+  <g fill="#222">
+    <text x="346" y="544">−</text><text x="345" y="585">+</text><text x="706" y="604">−</text><text x="705" y="645">+</text>
+    <text x="345" y="625">LM2904 A</text><text x="705" y="688">LM2904 B</text>
+    <text x="205" y="527">R18 100k</text><text x="331" y="458">R20 100k</text><text x="483" y="548">R21 15k</text>
+    <text x="335" y="688">R19 1k</text><text x="392" y="686">+5 V</text>
+    <text x="256" y="726" font-size="11">47k, on the</text><text x="256" y="739" font-size="11">X9C adapter</text>
+    <text x="40" y="732" font-size="11">X9C #2 offset</text><text x="40" y="745" font-size="11">(was R24)</text>
+    <text x="568" y="545">X9C #1 amplitude (was R23)</text>
+    <text x="456" y="596">V1</text><text x="912" y="616" font-weight="bold">OUT</text><text x="912" y="632" font-size="11">BNC, ±5 V max</text>
+    <text x="218" y="672" font-size="11">Voff 0–2.55 V</text>
+  </g>
+
+  <!-- formulas -->
+  <rect x="890" y="455" width="275" height="120" rx="6" fill="#f8f8f8" stroke="#ccc"/>
+  <g fill="#222">
+    <text x="902" y="476">Stage 1: V1 = 2·Voff − Vdac</text>
+    <text x="902" y="496">Stage 2: Vout = −G·V1</text>
+    <text x="902" y="516">G = 50k·(1−x) / (15k + 50k·x)</text>
+    <text x="902" y="536" fill="#555">x = wiper position, 0 at R21's end</text>
+    <text x="902" y="556" fill="#555">G = 1 at x ≈ 0.35, G = 2 at x ≈ 0.13</text>
+  </g>
+
+  <!-- HS -->
+  <g stroke="#222" stroke-width="2" fill="none"><line x1="1010" y1="705" x2="1105" y2="705"/></g>
+  <circle cx="1117" cy="705" r="12" fill="#fff" stroke="#222" stroke-width="2"/><circle cx="1117" cy="705" r="3" fill="#222"/>
+  <text x="902" y="701" fill="#222">ATmega16 PD5</text><text x="902" y="716" fill="#555" font-size="11">(Timer1 OC1A)</text>
+  <text x="1010" y="732" fill="#222" font-size="11">HS / SYNC BNC: 0–5 V square,</text><text x="1010" y="746" fill="#222" font-size="11">or the sync pulse</text>
+
+  <text x="32" y="780" font-size="12" fill="#555">The X9C terminals are rated ±5 V, so the firmware keeps |offset| + amplitude/2 ≤ 5 V and orders pot moves: lower the gain, move the offset, raise the gain.</text>
+</svg>

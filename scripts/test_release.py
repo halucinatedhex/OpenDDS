@@ -118,3 +118,17 @@ def test_workflows_are_yaml():
     for name in ("ci.yml", "release.yml"):
         doc = yaml.safe_load(_workflow(name))
         assert "jobs" in doc
+
+
+def test_releases_attach_the_hardware_diagrams():
+    rel = _workflow("release.yml")
+    for name in ("hardware-wiring.svg", "hardware-schematic.svg"):
+        assert name in rel
+        assert os.path.exists(os.path.join(ROOT, "docs", "img", name))
+
+
+def test_workflows_use_node24_actions():
+    for wf in ("ci.yml", "release.yml"):
+        text = _workflow(wf)
+        assert "actions/checkout@v4" not in text and "actions/setup-python@v5" not in text
+        assert "actions/cache@v4" not in text

@@ -12,8 +12,8 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc
@@ -31,6 +31,8 @@ jobs:
           cp avr-firmware/build/main.bin dist-avr-firmware.bin
           cp avr-firmware/build/main.hex dist-avr-firmware.hex
           cp avr-firmware/build/boot.hex dist-avr-bootloader.hex
+          cp docs/img/hardware-wiring.svg dist-hardware-wiring.svg
+          cp docs/img/hardware-schematic.svg dist-hardware-schematic.svg
       - name: build the CYD firmware
         working-directory: cyd-firmware
         run: |
@@ -53,7 +55,8 @@ jobs:
           V="${GITHUB_REF_NAME#v}"
           PRE=""; case "$V" in *-rc*) PRE="--prerelease";; esac
           gh release create "$GITHUB_REF_NAME" $PRE --title "CYD-DDS $V" --notes-file "docs/releases/$V.md" \
-            dist/cyd-update.bin dist/cyd-full.bin dist/avr-firmware.bin dist/avr-firmware.hex dist/avr-bootloader.hex
+            dist/cyd-update.bin dist/cyd-full.bin dist/avr-firmware.bin dist/avr-firmware.hex dist/avr-bootloader.hex \
+            dist/hardware-wiring.svg dist/hardware-schematic.svg
       - name: attach the manifest last
         env:
           GH_TOKEN: ${{ github.token }}
